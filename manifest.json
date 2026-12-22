@@ -1,0 +1,16 @@
+{
+  "name": "נוכחות מעלה אפרים",
+  "short_name": "נוכחות",
+  "description": "דיווח נוכחות – תלמוד תורה מעלה אפרים",
+  "lang": "he",
+  "dir": "rtl",
+  "display": "standalone",
+  "start_url": "./",
+  "scope": "./",
+  "background_color": "#f4f7fb",
+  "theme_color": "#1f3a68",
+  "icons": [
+    { "src": "logo.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "logo.png", "sizes": "512x512", "type": "image/png", "purpose": "any" }
+  ]
+}

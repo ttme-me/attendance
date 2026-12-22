@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f3a68">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="נוכחות מעלה אפרים">
+<title>דיווח נוכחות – תלמוד תורה מעלה אפרים</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="logo.png">
+<style>
+:root{--p:#1f3a68;--g:#2e7d32;--o:#ef6c00;--r:#c62828}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#f4f7fb;color:#1c2833;font-size:18px}
+header{text-align:center;padding:14px 12px 8px}
+#logo{max-height:96px;max-width:60%;display:block;margin:0 auto 6px}
+h1{margin:0;font-size:22px;color:var(--p)}
+.sub{color:#5b6b7e;font-size:16px}
+main{max-width:480px;margin:0 auto;padding:8px 14px 40px}
+.card{background:#fff;border-radius:14px;padding:14px;margin:12px 0;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.center{text-align:center}
+.hello{font-size:22px;font-weight:bold;color:var(--p)}
+.dt{color:#5b6b7e;margin-top:2px}
+.btn{display:block;width:100%;min-height:64px;border:0;border-radius:14px;font-size:20px;color:#fff;background:var(--p);cursor:pointer;font-family:inherit;margin-top:8px}
+.btn.sec{background:#e3e8ef;color:#1c2833}
+.btn:disabled{opacity:.55}
+.main-btn{min-height:110px;font-size:30px;font-weight:bold;margin:14px 0 8px}
+.main-btn[data-mode="in"]{background:var(--g)}
+.main-btn[data-mode="out"]{background:var(--o)}
+.flash{animation:flash 1s ease-in-out 8}
+@keyframes flash{0%,100%{box-shadow:0 0 0 0 rgba(31,58,104,0)}50%{box-shadow:0 0 0 14px rgba(31,58,104,.35)}}
+.msg{border-radius:10px;padding:12px 14px;margin:8px 0;font-size:17px;line-height:1.4}
+.msg.ok{background:#e6f4ea;color:#1b5e20}
+.msg.err{background:#fdecea;color:var(--r)}
+.msg.info{background:#e3ecf9;color:var(--p)}
+.banner{background:#e3ecf9;color:var(--p);border-radius:10px;padding:10px 14px;margin:8px 0;line-height:1.4}
+.toggle{display:flex;align-items:center;gap:12px;padding:12px 4px;font-size:19px}
+.toggle input{width:28px;height:28px}
+input[type=text],textarea{width:100%;font-size:18px;padding:12px;border:1px solid #b8c2cf;border-radius:10px;font-family:inherit;margin-top:8px}
+textarea{min-height:80px}
+.box{border-radius:12px;padding:14px;margin:12px 0;line-height:1.45}
+.box.yellow{background:#fff8e1;border:1px solid #f9a825}
+.box.orange{background:#fff1e0;border:1px solid var(--o)}
+.box.grey{background:#eceff1;color:#455a64}
+ul.list{list-style:none;margin:8px 0 0;padding:0}
+ul.list li{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:9px 0;border-bottom:1px solid #eef1f5}
+ul.list li:last-child{border-bottom:0}
+.tag{font-size:14px;border-radius:8px;padding:2px 8px;margin-right:6px}
+.tag.pend{background:#fff3cd;color:#8a6d00}
+.tag.rej{background:#fdecea;color:var(--r)}
+.tag.trip{background:#e3ecf9;color:var(--p)}
+li.rejected span.t{text-decoration:line-through;color:var(--r)}
+.totals{display:flex;justify-content:space-between;margin-top:10px;font-weight:bold}
+.quota{color:#5b6b7e;font-size:15px;margin-top:6px}
+.link{background:none;border:0;color:#5b6b7e;text-decoration:underline;font-size:16px;font-family:inherit;cursor:pointer;padding:12px}
+</style>
+</head>
+<body>
+<header>
+  <img id="logo" src="logo.png" alt="" onerror="this.style.display='none'">
+  <h1>תלמוד תורה מעלה אפרים</h1>
+  <div class="sub">דיווח נוכחות</div>
+</header>
+
+<main>
+  <!-- טעינה -->
+  <section id="loading" hidden>
+    <div class="card center">טוען...</div>
+  </section>
+
+  <!-- מסך 1: לא מחובר -->
+  <section id="login">
+    <div class="card center">
+      <p>כדי לדווח נוכחות יש להיכנס עם חשבון Google.</p>
+      <div id="gbtn" style="display:flex;justify-content:center;min-height:44px"></div>
+    </div>
+    <div id="loginMsg" class="msg" hidden></div>
+  </section>
+
+  <!-- מסך 2: מחובר -->
+  <section id="main" hidden>
+    <div class="card center">
+      <div class="hello">שלום, <span id="name"></span></div>
+      <div class="dt"><span id="dateTxt"></span> · <span id="timeTxt"></span></div>
+    </div>
+
+    <div id="tripBanner" class="banner" hidden></div>
+
+    <button id="mainBtn" class="btn main-btn" data-mode="in">דיווח כניסה</button>
+    <div id="msg" class="msg" hidden></div>
+
+    <label class="toggle card"><input type="checkbox" id="tripToggle"> יום טיול</label>
+    <div id="tripReasonWrap" hidden>
+      <input type="text" id="tripReason" placeholder="איזה טיול? (למשל: טיול שנתי כיתה ד')">
+    </div>
+
+    <!-- בקשת אישור (מחוץ למוסד) -->
+    <div id="approvalBox" class="box yellow" hidden>
+      <div id="approvalText"></div>
+      <input type="text" id="approvalReason" placeholder="סיבה (למשל: טיול כיתתי, סידור עבור המוסד)">
+      <button id="approvalSend" class="btn">שליחה לאישור</button>
+      <button id="approvalRetry" class="btn sec" hidden>לנסות שוב לאתר מיקום</button>
+      <button id="approvalCancel" class="btn sec">ביטול</button>
+    </div>
+
+    <!-- חריגה ממכסת השעות -->
+    <div id="otBox" class="box orange" hidden>
+      <div id="otText"></div>
+      <textarea id="otReason" placeholder="סיבה לשעות הנוספות"></textarea>
+      <button id="otSend" class="btn">שליחת בקשה</button>
+      <button id="otLater" class="btn sec">לא עכשיו</button>
+    </div>
+    <div id="otBar" class="box orange" hidden>
+      <div>עברת היום את מכסת השעות.</div>
+      <button id="otOpen" class="btn">שליחת בקשה לשעות נוספות</button>
+    </div>
+    <div id="otDone" class="box grey" hidden>בקשה לשעות נוספות נשלחה – ממתינה לדיון</div>
+
+    <div class="card">
+      <b>הדיווחים של היום</b>
+      <ul id="todayList" class="list"></ul>
+      <div class="totals"><span>סה"כ היום</span><span id="todayTotal">0:00</span></div>
+      <div class="totals"><span>סה"כ מתחילת החודש</span><span id="monthTotal">0:00</span></div>
+      <div id="quota" class="quota" hidden></div>
+    </div>
+
+    <button id="notifBtn" class="btn sec" hidden>הפעלת התראות</button>
+    <div id="iosHint" class="box grey" hidden>כדי לקבל התראות: לחצו על כפתור השיתוף ← 'הוספה למסך הבית', ופתחו מהאייקון.</div>
+
+    <div class="center"><button id="logout" class="link">התנתקות</button></div>
+  </section>
+</main>
+
+<script>
+// ====== הגדרות – למלא לפני ההעלאה (הוראות התקנה, שלב 7) ======
+const API_URL = 'Web app';
+const CLIENT_ID = 'Client ID';
+// ==============================================================
+
+let token = null, state = null, busy = false, pending = null, otDismissed = false;
+let reauthFn = null, flashHandled = false;
+
+function $(id) { return document.getElementById(id); }
+function esc(s) {
+  return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+function fmtHM(m) { m = Math.round(m); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }
+function show(id) {
+  ['loading', 'login', 'main'].forEach(function (x) { $(x).hidden = (x !== id); });
+}
+function setMsg(el, text, kind) {
+  el.className = 'msg ' + (kind || 'info');
+  el.textContent = text || '';
+  el.hidden = !text;
+}
+function setBusy(b) {
+  busy = b;
+  $('mainBtn').disabled = b;
+}
+
+// ---------- התחברות עם Google ----------
+function initGsi() {
+  google.accounts.id.initialize({
+    client_id: CLIENT_ID,
+    callback: onCredential,
+    auto_select: true,
+    cancel_on_tap_outside: false
+  });
+  google.accounts.id.renderButton($('gbtn'), { theme: 'filled_blue', size: 'large', text: 'signin_with', shape: 'pill', locale: 'he', width: 280 });
+  google.accounts.id.prompt();
+}
+
+function onCredential(resp) {
+  token = resp.credential;
+  if (reauthFn) { const f = reauthFn; reauthFn = null; f(true); return; }
+  loadStatus(true);
+}
+
+function refreshToken() {
+  return new Promise(function (res) {
+    let done = false;
+    const fin = function (v) { if (!done) { done = true; reauthFn = null; res(v); } };
+    reauthFn = fin;
+    try {
+      google.accounts.id.prompt(function (n) {
+        if (n.isNotDisplayed() || n.isSkippedMoment()) fin(false);
+      });
+    } catch (e) { fin(false); }
+    setTimeout(function () { fin(false); }, 8000);
+  });
+}
+
+function backToLogin(msgText) {
+  token = null; state = null; pending = null;
+  stopWatch();
+  try { google.accounts.id.disableAutoSelect(); } catch (e) {}
+  show('login');
+  setMsg($('loginMsg'), msgText || '', 'err');
+}
+
+async function api(action, data, retry) {
+  if (retry === undefined) retry = true;
+  let r;
+  try {
+    const resp = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action: action, idToken: token }, data || {})) });
+    r = await resp.json();
+  } catch (e) {
+    return { ok: false, error: 'אין חיבור. נסו שוב.' };
+  }
+  if (r && r.authError) {
+    if (retry) {
+      const ok = await refreshToken();
+      if (ok) return api(action, data, false);
+    }
+    backToLogin('ההתחברות פגה. יש להיכנס מחדש.');
+    return { ok: false, handled: true };
+  }
+  return r;
+}
+
+async function loadStatus(first) {
+  if (first) show('loading');
+  const r = await api('status');
+  if (r.handled) return;
+  if (!r.ok) {
+    if (first) backToLogin(r.error);
+    else setMsg($('msg'), r.error, 'err');
+    return;
+  }
+  state = r;
+  show('main');
+  render();
+  setupNotifUI();
+  startWatch();
+  if (!flashHandled && /[?&]flash=1/.test(location.search)) { flashHandled = true; flashMain(); }
+}
+
+// ---------- תצוגה ----------
+function tickClock() {
+  try {
+    $('timeTxt').textContent = new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem', hour12: false });
+  } catch (e) {
+    $('timeTxt').textContent = '';
+  }
+}
+
+function render() {
+  $('name').textContent = state.name;
+  $('dateTxt').textContent = state.date || '';
+  tickClock();
+
+  const b = $('mainBtn');
+  if (state.nextAction === 'יציאה') { b.dataset.mode = 'out'; b.textContent = 'דיווח יציאה'; }
+  else { b.dataset.mode = 'in'; b.textContent = 'דיווח כניסה'; }
+
+  if (state.tripToday !== null && state.tripToday !== undefined) {
+    $('tripBanner').hidden = false;
+    $('tripBanner').textContent = 'היום יום טיול: ' + state.tripToday + '. אפשר לדווח מכל מקום.';
+    $('tripToggle').checked = true;
+  } else {
+    $('tripBanner').hidden = true;
+  }
+  updateTripReason();
+
+  const items = state.today || [];
+  $('todayList').innerHTML = items.length ? items.map(function (it) {
+    let tags = '';
+    if (it.tripDay) tags += '<span class="tag trip">טיול</span>';
+    if (it.status === 'ממתין לאישור') tags += '<span class="tag pend">ממתין לאישור</span>';
+    if (it.status === 'נדחה') tags += '<span class="tag rej">נדחה</span>';
+    return '<li class="' + (it.status === 'נדחה' ? 'rejected' : '') + '"><span class="t">' + esc(it.time) + ' · ' + esc(it.type) + '</span><span>' + tags + '</span></li>';
+  }).join('') : '<li>עוד אין דיווחים היום</li>';
+
+  $('todayTotal').textContent = fmtHM(state.todayMinutes || 0);
+  $('monthTotal').textContent = fmtHM(state.monthMinutes || 0);
+
+  if (state.maxMinutes) {
+    const left = Math.max(0, state.maxMinutes - (state.todayMinutes || 0));
+    $('quota').hidden = false;
+    $('quota').textContent = 'מכסה יומית: ' + fmtHM(state.maxMinutes) + ' · נשארו ' + fmtHM(left);
+  } else {
+    $('quota').hidden = true;
+  }
+  renderOT();
+}
+
+function updateTripReason() {
+  $('tripReasonWrap').hidden = !($('tripToggle').checked && state && (state.tripToday === null || state.tripToday === undefined));
+}
+
+function renderOT() {
+  $('otBox').hidden = true; $('otBar').hidden = true; $('otDone').hidden = true;
+  const ol = state && state.overLimit;
+  if (!ol) return;
+  if (ol.requested) { $('otDone').hidden = false; return; }
+  $('otText').textContent = 'עברת היום את מכסת השעות (מכסה: ' + fmtHM(ol.maxMinutes) + ', בפועל: ' + fmtHM(ol.actualMinutes) +
+    '). השעות מעבר למכסה ייספרו רק אם המנהל יאשר בסוף החודש.';
+  if (otDismissed) $('otBar').hidden = false; else $('otBox').hidden = false;
+}
+
+function flashMain() {
+  const b = $('mainBtn');
+  b.classList.remove('flash');
+  void b.offsetWidth;
+  b.classList.add('flash');
+  setTimeout(function () { b.classList.remove('flash'); }, 8000);
+}
+
+// ---------- מיקום ----------
+function getPos() {
+  return new Promise(function (res, rej) {
+    if (!navigator.geolocation) { rej({ code: 2 }); return; }
+    navigator.geolocation.getCurrentPosition(function (p) { res(p.coords); }, rej,
+      { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
+  });
+}
+function geoMessage(err) {
+  if (err && err.code === 1) return 'כדי לדווח יש לאשר גישה למיקום. בהגדרות הדפדפן: הרשאות האתר ← מיקום ← לאפשר.';
+  return 'לא הצלחנו לאתר מיקום. צאו לאזור פתוח ונסו שוב.';
+}
+
+// ---------- דיווח ----------
+async function onMain() {
+  if (busy || !state) return;
+  $('approvalBox').hidden = true;
+  const tripOn = $('tripToggle').checked;
+  const type = state.nextAction;
+  let tripReason = '';
+  if (tripOn && (state.tripToday === null || state.tripToday === undefined)) {
+    tripReason = $('tripReason').value.trim();
+    if (!tripReason) {
+      setMsg($('msg'), 'יש לכתוב איזה טיול.', 'err');
+      $('tripReason').focus();
+      return;
+    }
+  }
+  setBusy(true);
+  setMsg($('msg'), 'מאתר מיקום...', 'info');
+  let pos = null, geoErr = null;
+  try { pos = await getPos(); } catch (e) { geoErr = e; }
+
+  const p = { type: type, tripDay: tripOn };
+  if (tripOn) {
+    if (pos && pos.accuracy <= 100) { p.lat = pos.latitude; p.lng = pos.longitude; p.accuracy = pos.accuracy; }
+    if (tripReason) p.outsideReason = tripReason;
+  } else {
+    if (!pos) {
+      setMsg($('msg'), geoMessage(geoErr), 'err');
+      setBusy(false);
+      return;
+    }
+    p.lat = pos.latitude; p.lng = pos.longitude; p.accuracy = pos.accuracy;
+  }
+  pending = p;
+  await sendPunch(p);
+}
+
+async function sendPunch(p) {
+  setBusy(true);
+  try {
+    const r = await api('punch', p);
+    if (r.handled) return;
+    if (r.ok) {
+      setMsg($('msg'), r.message || 'הדיווח נרשם', 'ok');
+      $('approvalBox').hidden = true;
+      $('approvalReason').value = '';
+      $('tripReason').value = '';
+      pending = null;
+      otDismissed = false;
+      state = r;
+      render();
+    } else if (r.needsApproval) {
+      showApproval(r);
+    } else if (r.needsTripReason) {
+      $('tripToggle').checked = true;
+      state.tripToday = null;
+      updateTripReason();
+      setMsg($('msg'), 'יש לכתוב איזה טיול.', 'err');
+      $('tripReason').focus();
+    } else {
+      setMsg($('msg'), r.error || 'אירעה שגיאה. נסו שוב.', 'err');
+    }
+  } finally {
+    setBusy(false);
+  }
+}
+
+function showApproval(r) {
+  setMsg($('msg'), '', 'info');
+  const acc = r.reason === 'accuracy';
+  $('approvalText').textContent = acc
+    ? 'המיקום לא מדויק מספיק (±' + Math.round(r.accuracy) + " מ'). אפשר לנסות שוב או לשלוח לאישור המנהל."
+    : 'אתם נמצאים מחוץ לתלמוד תורה (מרחק: ' + r.distance + " מ'). אפשר לשלוח את הדיווח לאישור המנהל.";
+  $('approvalRetry').hidden = !acc;
+  $('approvalReason').value = '';
+  $('approvalBox').hidden = false;
+  $('approvalReason').focus();
+}
+
+async function approvalSend() {
+  if (busy || !pending) return;
+  const reason = $('approvalReason').value.trim();
+  if (!reason) { setMsg($('msg'), 'יש לכתוב סיבה.', 'err'); $('approvalReason').focus(); return; }
+  setMsg($('msg'), '', 'info');
+  await sendPunch(Object.assign({}, pending, { outsideReason: reason }));
+}
+
+function approvalCancel() {
+  $('approvalBox').hidden = true;
+  pending = null;
+  setMsg($('msg'), '', 'info');
+}
+
+function approvalRetry() {
+  $('approvalBox').hidden = true;
+  pending = null;
+  onMain();
+}
+
+// ---------- בקשת שעות נוספות ----------
+async function otSend() {
+  if (busy) return;
+  const reason = $('otReason').value.trim();
+  if (!reason) { setMsg($('msg'), 'יש לכתוב סיבה לשעות הנוספות.', 'err'); $('otReason').focus(); return; }
+  setBusy(true);
+  try {
+    const r = await api('overtimeRequest', { reason: reason });
+    if (r.handled) return;
+    if (r.ok) {
+      setMsg($('msg'), r.message || 'הבקשה נרשמה ותידון בסוף החודש', 'ok');
+      $('otReason').value = '';
+      state = r;
+      render();
+    } else {
+      setMsg($('msg'), r.error || 'אירעה שגיאה. נסו שוב.', 'err');
+    }
+  } finally {
+    setBusy(false);
+  }
+}
+
+// ---------- התראות כשנכנסים לטווח / יוצאים ממנו ----------
+let watchId = null, nearCnt = 0, farCnt = 0, enterNotified = false, exitNotified = false, lastNotify = 0;
+
+function isIOS() {
+  return /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+function isStandalone() {
+  return (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || navigator.standalone === true;
+}
+
+function setupNotifUI() {
+  $('notifBtn').hidden = true;
+  $('iosHint').hidden = true;
+  if (isIOS() && !isStandalone()) { $('iosHint').hidden = false; return; }
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) return;
+  if (Notification.permission === 'default') $('notifBtn').hidden = false;
+}
+
+function enableNotifications() {
+  Notification.requestPermission().then(function (p) {
+    setupNotifUI();
+    if (p === 'granted') startWatch();
+  });
+}
+
+function distM(lat1, lng1, lat2, lng2) {
+  const R = 6371000, rad = function (d) { return d * Math.PI / 180; };
+  const dLat = rad(lat2 - lat1), dLng = rad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(lat1)) * Math.cos(rad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
+}
+
+function startWatch() {
+  if (watchId !== null || !navigator.geolocation || !('Notification' in window) || Notification.permission !== 'granted') return;
+  watchId = navigator.geolocation.watchPosition(onWatch, function () {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 30000 });
+}
+function stopWatch() {
+  if (watchId !== null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+  nearCnt = 0; farCnt = 0;
+}
+
+function onWatch(p) {
+  if (!state || !state.office || state.office.lat == null || state.office.lng == null) return;
+  const o = state.office;
+  const d = distM(p.coords.latitude, p.coords.longitude, o.lat, o.lng);
+  if (d <= o.radius) {
+    nearCnt++; farCnt = 0; exitNotified = false;
+    if (nearCnt >= 2 && state.nextAction === 'כניסה' && !enterNotified) {
+      if (notify('הגעת לתלמוד תורה – לדווח כניסה?')) enterNotified = true;
+    }
+  } else if (d > o.radius + 50) {
+    farCnt++; nearCnt = 0; enterNotified = false;
+    if (farCnt >= 2 && state.nextAction === 'יציאה' && !exitNotified) {
+      if (notify('יצאת מהתלמוד תורה – לדווח יציאה?')) exitNotified = true;
+    }
+  } else {
+    nearCnt = 0; farCnt = 0;
+  }
+}
+
+function notify(title) {
+  const now = Date.now();
+  if (now - lastNotify < 10 * 60 * 1000) return false;
+  if (!('serviceWorker' in navigator)) return false;
+  lastNotify = now;
+  navigator.serviceWorker.ready.then(function (reg) {
+    return reg.showNotification(title, {
+      body: 'לחצו לפתיחת האפליקציה',
+      icon: 'logo.png', badge: 'logo.png', tag: 'punch', lang: 'he', dir: 'rtl',
+      vibrate: [200, 100, 200]
+    });
+  }).catch(function () {});
+  try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (e) {}
+  return true;
+}
+
+// ---------- אתחול ----------
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(function () {});
+  navigator.serviceWorker.addEventListener('message', function (e) {
+    if (e.data && e.data.type === 'notification-click') flashMain();
+  });
+}
+
+$('mainBtn').addEventListener('click', onMain);
+$('tripToggle').addEventListener('change', updateTripReason);
+$('approvalSend').addEventListener('click', approvalSend);
+$('approvalCancel').addEventListener('click', approvalCancel);
+$('approvalRetry').addEventListener('click', approvalRetry);
+$('otSend').addEventListener('click', otSend);
+$('otLater').addEventListener('click', function () { otDismissed = true; renderOT(); });
+$('otOpen').addEventListener('click', function () { otDismissed = false; renderOT(); });
+$('notifBtn').addEventListener('click', enableNotifications);
+$('logout').addEventListener('click', function () { backToLogin(''); });
+
+setInterval(tickClock, 10000);
+document.addEventListener('visibilitychange', function () {
+  if (document.visibilityState === 'visible' && token && state && !busy) loadStatus(false);
+});
+</script>
+<script src="https://accounts.google.com/gsi/client" async defer onload="initGsi()"></script>
+</body>
+</html>
