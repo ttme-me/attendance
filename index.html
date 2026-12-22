@@ -56,6 +56,45 @@ li.rejected span.t{text-decoration:line-through;color:var(--r)}
 .totals{display:flex;justify-content:space-between;margin-top:10px;font-weight:bold}
 .quota{color:#5b6b7e;font-size:15px;margin-top:6px}
 .link{background:none;border:0;color:#5b6b7e;text-decoration:underline;font-size:16px;font-family:inherit;cursor:pointer;padding:12px}
+body.nav{padding-bottom:74px}
+nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #d5dce6;display:flex;justify-content:center;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;max-width:160px;min-height:60px;border:0;border-top:4px solid transparent;background:none;font:inherit;font-size:16px;color:#5b6b7e;cursor:pointer}
+nav button.on{color:var(--p);font-weight:bold;border-top-color:var(--p)}
+.badge{display:inline-block;background:var(--r);color:#fff;border-radius:11px;font-size:14px;min-width:22px;padding:0 6px;line-height:22px;margin-right:4px}
+.other{display:block;margin:4px auto 8px;color:var(--p)}
+h2{font-size:19px;color:var(--p);margin:22px 4px 6px}
+.tag.manual{background:var(--o);color:#fff;font-weight:bold}
+.tag.fix{background:#e8e0f5;color:#4a2c82}
+.tag.ok{background:#e6f4ea;color:#1b5e20}
+.tag.abs{background:#dfe7f3;color:var(--p)}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1;min-width:0}
+.row input,.row select{min-width:0;padding:11px 6px}
+.btn.small{min-height:48px;font-size:17px;border-radius:10px}
+.btn.ok{background:var(--g)}.btn.no{background:#fff;color:var(--r);border:2px solid var(--r)}
+.month-nav{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.month-nav button{min-width:54px;min-height:48px;border:0;border-radius:10px;background:#e3e8ef;font-size:22px;cursor:pointer}
+.day{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #eef1f5;line-height:1.5}
+.day:last-child{border:0}
+.day .d{min-width:64px;color:#5b6b7e;font-size:15px}.day .d b{display:block;color:#1c2833;font-size:18px}
+.day .c{flex:1;min-width:0}.day .h{font-weight:bold;white-space:nowrap}
+.day.today{background:#eef4fd;margin:0 -8px;padding:10px 8px;border-radius:10px}
+.day.off .d b,.day.off{color:#8a97a6}
+.it{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.it.rejected .t{text-decoration:line-through;color:var(--r)}
+.small:not(.btn){font-size:15px;color:#5b6b7e}.warn{color:#a04a00}
+.edit{border:1px solid #b8c2cf;background:#fff;border-radius:8px;font:inherit;font-size:14px;padding:6px 10px;cursor:pointer;color:var(--p)}
+.person{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;font:inherit;text-align:right;padding:11px 0;border-bottom:1px solid #eef1f5;color:inherit}
+button.person{cursor:pointer}
+.person:last-child{border:0}.person .n{flex:1;min-width:0}
+.dot{width:12px;height:12px;border-radius:50%;background:#b8c2cf;flex:none}
+.dot.in{background:var(--g)}.dot.abs{background:#f9a825}
+dialog{border:0;border-radius:16px;padding:18px;width:min(440px,calc(100vw - 24px));max-height:88vh;overflow:auto;color:inherit;font-size:18px}
+dialog::backdrop{background:rgba(15,25,45,.5)}
+dialog h3{margin:0 0 8px;color:var(--p)}
+dialog label{display:block;margin-top:12px;font-size:16px;color:#5b6b7e}
+input[type=date],input[type=time],select{width:100%;font:inherit;font-size:18px;padding:11px;border:1px solid #b8c2cf;border-radius:10px;background:#fff;color:inherit;min-height:50px}
+:focus-visible{outline:3px solid #7aa7e8;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -92,10 +131,7 @@ li.rejected span.t{text-decoration:line-through;color:var(--r)}
     <button id="mainBtn" class="btn main-btn" data-mode="in">דיווח כניסה</button>
     <div id="msg" class="msg" hidden></div>
 
-    <label class="toggle card"><input type="checkbox" id="tripToggle"> יום טיול</label>
-    <div id="tripReasonWrap" hidden>
-      <input type="text" id="tripReason" placeholder="איזה טיול? (למשל: טיול שנתי כיתה ד')">
-    </div>
+    <button id="otherBtn" class="link other">דיווח אחר (מחלה, חופשה, עבודה מרחוק ועוד)</button>
 
     <!-- בקשת אישור (מחוץ למוסד) -->
     <div id="approvalBox" class="box yellow" hidden>
@@ -130,9 +166,17 @@ li.rejected span.t{text-decoration:line-through;color:var(--r)}
     <button id="notifBtn" class="btn sec" hidden>הפעלת התראות</button>
     <div id="iosHint" class="box grey" hidden>כדי לקבל התראות: לחצו על כפתור השיתוף ← 'הוספה למסך הבית', ופתחו מהאייקון.</div>
 
-    <div class="center"><button id="logout" class="link">התנתקות</button></div>
+    <div class="center"><button class="link logout">התנתקות</button></div>
   </section>
+
+  <!-- מסך 3: החודש שלי -->
+  <section id="month" hidden></section>
+
+  <!-- מסך 4: ניהול -->
+  <section id="admin" hidden></section>
 </main>
+<nav id="nav" hidden></nav>
+<dialog id="dlg"></dialog>
 
 <script>
 // ====== הגדרות – למלא לפני ההעלאה (הוראות התקנה, שלב 7) ======
@@ -141,7 +185,7 @@ const CLIENT_ID = '924339979661-613cgvg37qvvr56tue2ji68ns1u80b4b.apps.googleuser
 // ==============================================================
 
 let token = null, state = null, busy = false, pending = null, otDismissed = false;
-let reauthFn = null, flashHandled = false;
+let reauthFn = null, flashHandled = false, view = '', pendingCount = 0, goHandled = false;
 
 function $(id) { return document.getElementById(id); }
 function esc(s) {
@@ -149,7 +193,12 @@ function esc(s) {
 }
 function fmtHM(m) { m = Math.round(m); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }
 function show(id) {
-  ['loading', 'login', 'main'].forEach(function (x) { $(x).hidden = (x !== id); });
+  ['loading', 'login', 'main', 'month', 'admin'].forEach(function (x) { $(x).hidden = (x !== id); });
+  const nav = !!state && id !== 'login' && id !== 'loading';
+  $('nav').hidden = !nav;
+  document.body.classList.toggle('nav', nav);
+  view = id;
+  if (nav) renderNav();
 }
 function setMsg(el, text, kind) {
   el.className = 'msg ' + (kind || 'info');
@@ -194,7 +243,9 @@ function refreshToken() {
 }
 
 function backToLogin(msgText) {
-  token = null; state = null; pending = null;
+  token = null; state = null; pending = null; pendingCount = 0; goHandled = false;
+  if ($('dlg').open) $('dlg').close();
+  $('admin').innerHTML = ''; $('month').innerHTML = '';
   stopWatch();
   try { google.accounts.id.disableAutoSelect(); } catch (e) {}
   show('login');
@@ -231,10 +282,13 @@ async function loadStatus(first) {
     return;
   }
   state = r;
-  show('main');
+  if (r.managerOnly) { if (first) openAdmin(); return; }
+  if (first) show('main');
   render();
+  if (first && r.manager) refreshBadge();
   setupNotifUI();
   startWatch();
+  if (first) handleGo();
   if (!flashHandled && /[?&]flash=1/.test(location.search)) { flashHandled = true; flashMain(); }
 }
 
@@ -253,21 +307,26 @@ function render() {
   tickClock();
 
   const b = $('mainBtn');
-  if (state.nextAction === 'יציאה') { b.dataset.mode = 'out'; b.textContent = 'דיווח יציאה'; }
+  if (state.absToday) {
+    $('tripBanner').hidden = false;
+    $('tripBanner').textContent = 'היום רשום לך: ' + state.absToday.kind + (state.absToday.status === 'ממתין לאישור' ? ' (ממתין לאישור)' : '');
+  }
+  if (state.nextAction === 'יציאה') { b.dataset.mode = 'out'; b.textContent = 'דיווח יציאה' + (state.openKind ? ' (' + state.openKind + ')' : ''); }
   else { b.dataset.mode = 'in'; b.textContent = 'דיווח כניסה'; }
 
   if (state.tripToday !== null && state.tripToday !== undefined) {
     $('tripBanner').hidden = false;
     $('tripBanner').textContent = 'היום יום טיול: ' + state.tripToday + '. אפשר לדווח מכל מקום.';
-    $('tripToggle').checked = true;
   } else {
     $('tripBanner').hidden = true;
   }
-  updateTripReason();
 
   const items = state.today || [];
   $('todayList').innerHTML = items.length ? items.map(function (it) {
     let tags = '';
+    if (it.manual) tags += '<span class="tag manual">נרשם ידנית</span>';
+    if (it.fixed) tags += '<span class="tag fix">תוקן על ידי המנהל</span>';
+    if (it.kind) tags += '<span class="tag abs">' + esc(it.kind) + '</span>';
     if (it.tripDay) tags += '<span class="tag trip">טיול</span>';
     if (it.status === 'ממתין לאישור') tags += '<span class="tag pend">ממתין לאישור</span>';
     if (it.status === 'נדחה') tags += '<span class="tag rej">נדחה</span>';
@@ -285,10 +344,6 @@ function render() {
     $('quota').hidden = true;
   }
   renderOT();
-}
-
-function updateTripReason() {
-  $('tripReasonWrap').hidden = !($('tripToggle').checked && state && (state.tripToday === null || state.tripToday === undefined));
 }
 
 function renderOT() {
@@ -326,36 +381,39 @@ function geoMessage(err) {
 async function onMain() {
   if (busy || !state) return;
   $('approvalBox').hidden = true;
-  const tripOn = $('tripToggle').checked;
-  const type = state.nextAction;
-  let tripReason = '';
-  if (tripOn && (state.tripToday === null || state.tripToday === undefined)) {
-    tripReason = $('tripReason').value.trim();
-    if (!tripReason) {
-      setMsg($('msg'), 'יש לכתוב איזה טיול.', 'err');
-      $('tripReason').focus();
-      return;
-    }
-  }
+  if (state.openKind) return punchKind(state.openKind, '');
+  if (state.openTrip) return punchTrip(state.tripToday ? '' : 'יציאה מיום טיול');
+  if (state.tripToday !== null && state.tripToday !== undefined) return punchTrip('');
   setBusy(true);
   setMsg($('msg'), 'מאתר מיקום...', 'info');
   let pos = null, geoErr = null;
   try { pos = await getPos(); } catch (e) { geoErr = e; }
-
-  const p = { type: type, tripDay: tripOn };
-  if (tripOn) {
-    if (pos && pos.accuracy <= 100) { p.lat = pos.latitude; p.lng = pos.longitude; p.accuracy = pos.accuracy; }
-    if (tripReason) p.outsideReason = tripReason;
-  } else {
-    if (!pos) {
-      setMsg($('msg'), geoMessage(geoErr), 'err');
-      setBusy(false);
-      return;
-    }
-    p.lat = pos.latitude; p.lng = pos.longitude; p.accuracy = pos.accuracy;
+  if (!pos) {
+    setMsg($('msg'), geoMessage(geoErr), 'err');
+    setBusy(false);
+    return;
   }
+  pending = { type: state.nextAction, tripDay: false, lat: pos.latitude, lng: pos.longitude, accuracy: pos.accuracy };
+  await sendPunch(pending);
+}
+
+async function punchTrip(reason) {
+  setBusy(true);
+  setMsg($('msg'), 'מאתר מיקום...', 'info');
+  const p = { type: state.nextAction, tripDay: true };
+  try {
+    const pos = await getPos();
+    if (pos.accuracy <= 100) { p.lat = pos.latitude; p.lng = pos.longitude; p.accuracy = pos.accuracy; }
+  } catch (e) {}
+  if (reason) p.outsideReason = reason;
   pending = p;
   await sendPunch(p);
+}
+
+async function punchKind(kind, note) {
+  setMsg($('msg'), 'שולח...', 'info');
+  pending = { type: state.nextAction, kind: kind, outsideReason: note };
+  await sendPunch(pending);
 }
 
 async function sendPunch(p) {
@@ -367,7 +425,6 @@ async function sendPunch(p) {
       setMsg($('msg'), r.message || 'הדיווח נרשם', 'ok');
       $('approvalBox').hidden = true;
       $('approvalReason').value = '';
-      $('tripReason').value = '';
       pending = null;
       otDismissed = false;
       state = r;
@@ -375,11 +432,8 @@ async function sendPunch(p) {
     } else if (r.needsApproval) {
       showApproval(r);
     } else if (r.needsTripReason) {
-      $('tripToggle').checked = true;
-      state.tripToday = null;
-      updateTripReason();
-      setMsg($('msg'), 'יש לכתוב איזה טיול.', 'err');
-      $('tripReason').focus();
+      setMsg($('msg'), '', 'info');
+      tripForm();
     } else {
       setMsg($('msg'), r.error || 'אירעה שגיאה. נסו שוב.', 'err');
     }
@@ -518,6 +572,332 @@ function notify(title) {
   return true;
 }
 
+// ---------- ניווט ----------
+function renderNav() {
+  const tabs = [];
+  if (!state.managerOnly) tabs.push(['main', 'דיווח'], ['month', 'החודש שלי']);
+  if (state.manager) tabs.push(['admin', 'ניהול']);
+  $('nav').innerHTML = tabs.map(function (t) {
+    return '<button data-tab="' + t[0] + '"' + (view === t[0] ? ' class="on" aria-current="page"' : '') + '>' + t[1] +
+      (t[0] === 'admin' && pendingCount ? ' <span class="badge">' + pendingCount + '</span>' : '') + '</button>';
+  }).join('');
+}
+$('nav').addEventListener('click', function (e) {
+  const b = e.target.closest('button');
+  if (!b || busy) return;
+  if (b.dataset.tab === 'main') { show('main'); loadStatus(false); }
+  if (b.dataset.tab === 'month') openMonth(state.date.substring(3));
+  if (b.dataset.tab === 'admin') openAdmin();
+});
+
+// קישורים מהמייל: ?go=in / manual / absence
+function handleGo() {
+  if (goHandled) return;
+  goHandled = true;
+  const m = location.search.match(/[?&]go=(in|manual|absence)/);
+  if (!m) return;
+  history.replaceState(null, '', location.pathname);
+  if (m[1] === 'in') flashMain();
+  if (m[1] === 'manual') manualForm();
+  if (m[1] === 'absence') openOther();
+}
+
+// ---------- חלון ----------
+function dlg(html) { const d = $('dlg'); d.innerHTML = html; if (!d.open) d.showModal(); d.scrollTop = 0; }
+function closeDlg() { if ($('dlg').open) $('dlg').close(); }
+function dlgErr(t) { const e = $('dErr'); if (e) { setMsg(e, t, 'err'); e.scrollIntoView({ block: 'nearest' }); } }
+const DLG_END = '<div id="dErr" class="msg" role="alert" hidden></div>';
+const DLG_CLOSE = '<button class="btn sec small" data-act="close">ביטול</button>';
+function iso(ds) { return ds.split('.').reverse().join('-'); }
+function shiftIso(ds, n) { const p = ds.split('.'); return new Date(Date.UTC(+p[2], +p[1] - 1, +p[0] + n)).toISOString().substring(0, 10); }
+function typeSelect(v) { return '<select id="fType"><option' + (v === 'כניסה' ? ' selected' : '') + '>כניסה</option><option' + (v === 'יציאה' ? ' selected' : '') + '>יציאה</option></select>'; }
+
+let form = null;
+function openOther() {
+  const inOut = state.nextAction === 'כניסה';
+  dlg('<h3>דיווח אחר</h3>' + state.kinds.filter(function (k) { return k.cat === 'היעדרות' || inOut; }).map(function (k) {
+    return '<button class="btn sec small" data-act="kind" data-name="' + esc(k.name) + '">' + esc(k.name) + '</button>';
+  }).join('') + '<button class="btn sec small" data-act="manual">דיווח ידני (במקרה של תקלה)</button>' +
+    '<button class="link" data-act="close" style="width:100%">סגירה</button>');
+}
+
+function kindForm(name) {
+  const k = state.kinds.filter(function (x) { return x.name === name; })[0];
+  if (!k) return;
+  if (k.cat === 'טיול') return tripForm();
+  form = { kind: k.name };
+  if (k.cat === 'עבודה') {
+    dlg('<h3>' + esc(k.name) + '</h3><p>הכניסה תירשם עכשיו, בלי מיקום' + (k.approve ? ', ותחכה לאישור המנהל' : '') + '. בסוף היום יש לדווח יציאה כרגיל.</p>' +
+      '<label for="fNote">הערה (לא חובה)</label><input type="text" id="fNote" maxlength="300">' + DLG_END +
+      '<button class="btn small ok" data-act="sendWork">דיווח כניסה</button>' + DLG_CLOSE);
+    return;
+  }
+  const t = iso(state.date);
+  dlg('<h3>' + esc(k.name) + '</h3>' + (k.cert ? '<div class="box yellow"><b>חובה לשלוח אישור מחלה למשרד.</b></div>' : '') +
+    '<div class="row"><div><label for="fFrom">מתאריך</label><input type="date" id="fFrom" value="' + t + '"></div>' +
+    '<div><label for="fTo">עד תאריך</label><input type="date" id="fTo" value="' + t + '"></div></div>' +
+    '<label for="fNote">' + (k.name === 'סיבה אחרת' ? 'מה הסיבה?' : 'הערה (לא חובה)') + '</label><input type="text" id="fNote" maxlength="300">' +
+    '<div id="clash"></div>' + DLG_END + '<button class="btn small" data-act="sendAbs">' + (k.approve ? 'שליחה לאישור המנהל' : 'שמירה') + '</button>' + DLG_CLOSE);
+}
+
+function tripForm() {
+  dlg('<h3>יום טיול</h3><label for="fNote">איזה טיול?</label><input type="text" id="fNote" maxlength="300" placeholder="למשל: טיול שנתי כיתה ד\'">' + DLG_END +
+    '<button class="btn small ok" data-act="sendTrip">דיווח ' + esc(state.nextAction) + '</button>' + DLG_CLOSE);
+}
+
+function manualForm() {
+  dlg('<h3>דיווח ידני</h3><p class="small">אפשר עד ' + state.manualDays + ' ימים אחורה. הדיווח יסומן "נרשם ידנית" וייספר אחרי אישור המנהל.</p>' +
+    '<label for="fDate">תאריך</label><input type="date" id="fDate" value="' + iso(state.date) + '" min="' + shiftIso(state.date, -state.manualDays) + '" max="' + iso(state.date) + '">' +
+    '<div class="row"><div><label for="fTime">שעה</label><input type="time" id="fTime"></div><div><label for="fType">סוג</label>' + typeSelect(state.nextAction) + '</div></div>' +
+    '<label for="fNote">מה קרה?</label><input type="text" id="fNote" maxlength="300" placeholder="למשל: לא הייתה קליטה">' + DLG_END +
+    '<button class="btn small" data-act="sendManual">שליחה לאישור המנהל</button>' + DLG_CLOSE);
+}
+
+async function sendForm(action, data) {
+  if (busy) return null;
+  setBusy(true);
+  $('dlg').querySelectorAll('button').forEach(function (b) { b.disabled = true; });
+  try {
+    const r = await api(action, data);
+    if (r.handled) return null;
+    if (!r.ok && !r.needsConfirm) { dlgErr(r.error || 'אירעה שגיאה. נסו שוב.'); return null; }
+    return r;
+  } finally {
+    setBusy(false);
+    $('dlg').querySelectorAll('button').forEach(function (b) { b.disabled = false; });
+  }
+}
+function applyState(r) {
+  state = r;
+  if (view === 'month') openMonth(curMonth, r.message);
+  else { render(); setMsg($('msg'), r.message, 'ok'); }
+}
+
+$('dlg').addEventListener('click', async function (e) {
+  const b = e.target.closest('[data-act]');
+  if (!b || b.disabled) return;
+  const a = b.dataset.act, note = $('fNote') ? $('fNote').value.trim() : '';
+  if (a === 'close') return closeDlg();
+  if (a === 'kind') return kindForm(b.dataset.name);
+  if (a === 'manual') return manualForm();
+  if (a === 'sendWork') { closeDlg(); show('main'); return punchKind(form.kind, note); }
+  if (a === 'sendTrip') {
+    if (!note) return dlgErr('יש לכתוב איזה טיול.');
+    closeDlg(); show('main'); return punchTrip(note);
+  }
+  if (a === 'sendManual') {
+    if (!$('fDate').value || !$('fTime').value) return dlgErr('יש לבחור תאריך ושעה.');
+    if (!note) return dlgErr('יש לכתוב מה קרה.');
+    const r = await sendForm('manual', { date: $('fDate').value, time: $('fTime').value, type: $('fType').value, reason: note });
+    if (r) { closeDlg(); applyState(r); }
+  }
+  if (a === 'sendAbs' || a === 'confirmAbs') {
+    if (!$('fFrom').value) return dlgErr('יש לבחור תאריך.');
+    const key = $('fFrom').value + $('fTo').value;
+    const r = await sendForm('absence', { kind: form.kind, from: $('fFrom').value, to: $('fTo').value || $('fFrom').value, note: note, confirm: a === 'confirmAbs' && form.key === key });
+    if (!r) return;
+    if (r.needsConfirm) {
+      form.key = key;
+      setMsg($('dErr'), '', 'info');
+      $('clash').innerHTML = '<div class="box orange"><b>שימו לב, בתאריכים האלה יש:</b><br>' + r.events.map(function (x) { return esc(x.date + ' – ' + x.text); }).join('<br>') +
+        '<br>כדאי לבחור תאריכים אחרים, או לשלוח בכל זאת.<button class="btn small" data-act="confirmAbs">לשלוח בכל זאת</button></div>';
+      $('clash').scrollIntoView({ block: 'nearest' });
+      return;
+    }
+    if (r.cert) {
+      applyState(r);
+      dlg('<h3>הדיווח נשלח. רפואה שלמה!</h3><div class="box yellow"><b>חובה לשלוח אישור מחלה למשרד:</b><br><a href="mailto:' + esc(r.cert) + '">' + esc(r.cert) + '</a></div><p class="small">שלחנו לך תזכורת גם במייל.</p><button class="btn small" data-act="close">הבנתי</button>');
+    } else { closeDlg(); applyState(r); }
+  }
+  if (a === 'saveFix' || a === 'cancelFix') {
+    if (a === 'saveFix' && !$('fTime').value) return dlgErr('יש לבחור שעה.');
+    const data = form.id ? { op: a === 'cancelFix' ? 'cancel' : 'edit', id: form.id } : { op: 'add', email: person.email, date: $('fDate').value };
+    if (a === 'saveFix') { data.time = $('fTime').value; data.type = $('fType').value; }
+    const r = await sendForm('adminSave', data);
+    if (r) { closeDlg(); renderPerson(r); }
+  }
+  if (a === 'cancelAbsFix') {
+    const r = await sendForm('adminSave', { op: 'cancelAbsence', id: form.id, month: person.month });
+    if (r) { closeDlg(); renderPerson(r); }
+  }
+  if (a === 'cancelMine') {
+    const r = await sendForm('cancelAbsence', { id: form.id });
+    if (r) { closeDlg(); applyState(r); }
+  }
+});
+
+// ---------- תצוגת חודש ----------
+const MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
+let curMonth = '', person = null, adMonth = '';
+function addMonth(m, n) { const d = new Date(Date.UTC(+m.substring(3), +m.substring(0, 2) - 1 + n, 1)); return String(d.getUTCMonth() + 1).padStart(2, '0') + '.' + d.getUTCFullYear(); }
+function monthNav(m) {
+  return '<div class="month-nav"><button data-m="-1" aria-label="החודש הקודם">→</button><b>' + MONTHS[+m.substring(0, 2) - 1] + ' ' + m.substring(3) + '</b><button data-m="1" aria-label="החודש הבא">←</button></div>';
+}
+function statusTag(s) {
+  if (s === 'ממתין לאישור') return '<span class="tag pend">ממתין לאישור</span>';
+  if (s === 'נדחה') return '<span class="tag rej">נדחה</span>';
+  if (s === 'בוטל') return '<span class="tag rej">בוטל</span>';
+  return '';
+}
+function dayHtml(d, admin) {
+  let c = '';
+  if (d.free) c += '<div class="small">' + esc(d.free) + '</div>';
+  if (d.event) c += '<div><span class="tag trip">אירוע</span>' + esc(d.event) + '</div>';
+  if (d.trip) c += '<div><span class="tag trip">טיול</span>' + esc(d.trip) + '</div>';
+  if (d.absence) {
+    const a = d.absence;
+    c += '<div class="it"><span class="tag abs">' + esc(a.kind) + '</span>' + (statusTag(a.status) || '<span class="tag ok">אושר</span>') +
+      (a.cert === 'חסר' ? '<span class="tag pend">חסר אישור מחלה</span>' : '') +
+      (admin || a.mine ? '<button class="edit" data-abs="' + esc(a.id) + '">ביטול</button>' : '') + (a.note ? '<span class="small">' + esc(a.note) + '</span>' : '') + '</div>';
+  }
+  d.items.forEach(function (i) {
+    const dead = i.status === 'נדחה' || i.status === 'בוטל';
+    c += '<div class="it' + (dead ? ' rejected' : '') + '"><span class="t">' + esc(i.type) + ' ' + esc(i.time) + '</span>' +
+      (i.manual ? '<span class="tag manual">נרשם ידנית</span>' : '') + (i.kind ? '<span class="tag abs">' + esc(i.kind) + '</span>' : '') + (i.trip ? '<span class="tag trip">טיול</span>' : '') +
+      statusTag(i.status) + (admin && !dead ? '<button class="edit" data-fix="' + esc(i.id) + '">תיקון</button>' : '') + '</div>' +
+      (i.manual ? '<div class="small">הוזן ב-' + esc(i.stamp) + (i.reason ? ': ' + esc(i.reason) : '') + '</div>' : '') +
+      (i.fix ? '<div class="small"><span class="tag fix">' + (i.fix.indexOf('נוסף') === 0 && !i.orig ? 'נוסף על ידי המנהל' : dead ? 'בוטל על ידי המנהל' : 'תוקן על ידי המנהל') + '</span>' + (i.orig ? 'במקור: ' + esc(i.orig) : '') + '</div>' : '');
+  });
+  if (d.missingExit) c += '<div class="warn">חסרה יציאה</div>';
+  if (d.missingEntry) c += '<div class="warn">חסרה כניסה</div>';
+  if (d.noReport) c += '<div class="warn">אין דיווח</div>';
+  if (admin && !d.future) c += '<button class="edit" data-add="' + d.date + '" style="margin-top:4px">הוספת דיווח</button>';
+  return '<div class="day' + (d.today ? ' today' : '') + (d.workday || d.items.length || d.absence ? '' : ' off') + '"><div class="d"><b>' + (+d.date.substring(0, 2)) + '</b>' + esc(d.wd) + '</div><div class="c">' + c + '</div>' +
+    (d.min ? '<div class="h">' + fmtHM(d.min) + '</div>' : '') + '</div>';
+}
+
+async function openMonth(m, message) {
+  curMonth = m;
+  const el = $('month');
+  if (view !== 'month') { el.innerHTML = '<div class="card center">טוען...</div>'; show('month'); window.scrollTo(0, 0); }
+  const r = await api('month', { month: m });
+  if (r.handled || curMonth !== m) return;
+  if (!r.ok) { el.innerHTML = '<div class="msg err">' + esc(r.error) + '</div>'; return; }
+  el.innerHTML = (message ? '<div class="msg ok">' + esc(message) + '</div>' : '') + '<div class="card">' + monthNav(m) + '<div class="totals"><span>סה"כ שעות</span><span>' + fmtHM(r.total) + '</span></div><div class="totals"><span>ימי נוכחות</span><span>' + r.present + '</span></div></div>' +
+    '<button class="btn sec small" data-other="1">דיווח אחר או בקשת חופשה</button><div class="card">' + r.days.map(function (d) { return dayHtml(d, false); }).join('') + '</div>';
+}
+$('month').addEventListener('click', function (e) {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.m) return openMonth(addMonth(curMonth, +b.dataset.m));
+  if (b.dataset.other) return openOther();
+  if (b.dataset.abs) { form = { id: b.dataset.abs }; dlg('<h3>לבטל את הבקשה?</h3>' + DLG_END + '<button class="btn small no" data-act="cancelMine">ביטול הבקשה</button><button class="btn sec small" data-act="close">להשאיר</button>'); }
+});
+
+// ---------- מסך ניהול ----------
+function countPending(h) { return h.reports.length + h.absences.length + h.overtime.length; }
+async function refreshBadge() {
+  const h = await api('adminHome');
+  if (h.ok && state) { pendingCount = countPending(h); renderNav(); }
+}
+async function openAdmin() {
+  person = null;
+  if (view !== 'admin') { $('admin').innerHTML = '<div class="card center">טוען...</div>'; show('admin'); window.scrollTo(0, 0); }
+  adMonth = adMonth || state.date.substring(3);
+  const h = await api('adminHome');
+  if (h.handled) return;
+  if (!h.ok) { $('admin').innerHTML = '<div class="msg err">' + esc(h.error) + '</div>'; return; }
+  renderAdmin(h);
+}
+function range(x) { return x.from === x.to ? x.from : x.from + ' עד ' + x.to; }
+function decideBtns(kind, ids) {
+  return '<div class="row"><button class="btn small ok" data-dec="1" data-kind="' + kind + '" data-ids="' + esc(ids.join(',')) + '">אישור</button>' +
+    '<button class="btn small no" data-dec="0" data-kind="' + kind + '" data-ids="' + esc(ids.join(',')) + '">דחייה</button></div>';
+}
+function renderAdmin(h) {
+  pendingCount = countPending(h);
+  renderNav();
+  let p = '';
+  h.reports.forEach(function (g) {
+    p += '<div class="card"><b>' + esc(g.name) + '</b> · ' + esc(g.date) + g.items.map(function (i) {
+      return '<div class="it" style="margin-top:6px"><span>' + esc(i.type) + ' ' + esc(i.time) + '</span>' + (i.manual ? '<span class="tag manual">נרשם ידנית</span>' : '') + (i.kind ? '<span class="tag abs">' + esc(i.kind) + '</span>' : '') + (i.trip ? '<span class="tag trip">טיול</span>' : '') + '</div>' +
+        '<div class="small">' + (i.manual ? 'הוזן ב-' + esc(i.stamp) + ': ' : '') + (i.reason !== i.kind ? esc(i.reason) : '') + (i.dist ? ' · ' + esc(i.dist) + " מ' מהמוסד" : '') + '</div>';
+    }).join('') + decideBtns('report', g.items.map(function (i) { return i.id; })) + '</div>';
+  });
+  h.absences.forEach(function (a) {
+    p += '<div class="card"><b>' + esc(a.name) + '</b> · ' + esc(range(a)) + '<div class="it" style="margin-top:6px"><span class="tag abs">' + esc(a.kind) + '</span>' + (a.cert === 'חסר' ? '<span class="tag pend">חסר אישור מחלה</span>' : '') + '</div>' + (a.note ? '<div class="small">' + esc(a.note) + '</div>' : '') +
+      (a.events.length ? '<div class="warn">' + a.events.map(function (x) { return esc(x.date + ' – ' + x.text); }).join('<br>') + '</div>' : '') + decideBtns('absence', [a.id]) + '</div>';
+  });
+  h.overtime.forEach(function (o) {
+    p += '<div class="card"><b>' + esc(o.name) + '</b> · ' + esc(o.date) + '<div>שעות נוספות: ' + esc(o.over) + ' <span class="small">(בפועל ' + esc(o.actual) + ', מכסה ' + esc(o.cap) + ')</span></div><div class="small">' + esc(o.reason) + '</div>' + decideBtns('ot', [o.id]) + '</div>';
+  });
+  const lab = { in: 'נוכח מ-', out: 'יצא ב-', abs: '', none: 'לא דיווח' };
+  $('admin').innerHTML = '<div id="aMsg" class="msg" role="status" hidden></div><h2>ממתין לאישור' + (pendingCount ? ' <span class="badge">' + pendingCount + '</span>' : '') + '</h2>' + (p || '<div class="card">אין בקשות שממתינות.</div>') +
+    (h.certs.length ? '<h2>חסר אישור מחלה</h2><div class="card">' + h.certs.map(function (c) { return '<div class="person"><span class="n">' + esc(c.name) + '<br><span class="small">' + esc(range(c)) + '</span></span><button class="edit" data-cert="' + esc(c.id) + '">האישור התקבל</button></div>'; }).join('') + '</div>' : '') +
+    '<h2>עכשיו (' + esc(h.time) + ')</h2><div class="card">' + (h.people.map(function (x) { return '<div class="person"><span class="dot ' + x.state + '"></span><span class="n">' + esc(x.name) + '</span><span class="small">' + lab[x.state] + esc(x.time) + (x.kind ? (x.time ? ' · ' : '') + esc(x.kind) : '') + (x.pending ? ' · ממתין' : '') + '</span></div>'; }).join('') || 'אין עובדים פעילים.') + '</div>' +
+    '<h2>שעות חודשיות</h2><div class="card" id="aMonth"></div><div class="center"><button class="link logout">התנתקות</button></div>';
+  if (h.message) setMsg($('aMsg'), h.message, 'ok');
+  loadAdminMonth();
+}
+async function loadAdminMonth() {
+  const el = $('aMonth'), m = adMonth;
+  if (!el) return;
+  el.innerHTML = monthNav(m) + '<p class="small center">טוען...</p>';
+  const r = await api('adminMonth', { month: m });
+  if (r.handled || m !== adMonth || !$('aMonth')) return;
+  $('aMonth').innerHTML = monthNav(m) + (r.ok ? '<p class="small">לחיצה על עובד פותחת את החודש שלו, לצפייה ולתיקון.</p>' + r.people.map(function (x) {
+    const n = [x.present + ' ימי נוכחות'];
+    if (x.absent) n.push(x.absent + ' היעדרות');
+    if (x.noReport) n.push(x.noReport + ' בלי דיווח');
+    if (x.missing) n.push(x.missing + ' עם חסר');
+    if (x.pending) n.push(x.pending + ' ממתינים');
+    return '<button class="person" data-person="' + esc(x.email) + '"><span class="n"><b>' + esc(x.name) + '</b><br><span class="small">' + n.join(' · ') + '</span></span><b>' + fmtHM(x.total) + '</b></button>';
+  }).join('') + '<button class="btn sec small" data-send="">שליחת דוח מעודכן למנהלים</button>' : '<div class="msg err">' + esc(r.error) + '</div>');
+}
+async function openPerson(email, m) {
+  const r = await api('adminPerson', { email: email, month: m });
+  if (r.handled) return;
+  if (!r.ok) return setMsg($('aMsg'), r.error, 'err');
+  renderPerson(r);
+  window.scrollTo(0, 0);
+}
+function renderPerson(r) {
+  person = r;
+  $('admin').innerHTML = '<button class="link" data-back="1">← חזרה לניהול</button><div id="aMsg" class="msg" role="status" hidden></div><div class="card"><div class="hello">' + esc(r.name) + '</div>' + monthNav(r.month) +
+    '<div class="totals"><span>סה"כ שעות</span><span>' + fmtHM(r.total) + '</span></div></div><div class="card">' + r.days.map(function (d) { return dayHtml(d, true); }).join('') + '</div>' +
+    '<button class="btn small" data-send="' + esc(r.email) + '">שליחת דוח מעודכן לעובד ולמנהלים</button>';
+  if (r.message) setMsg($('aMsg'), r.message, 'ok');
+}
+function fixForm(item, date) {
+  form = { id: item ? item.id : null };
+  dlg('<h3>' + (item ? 'תיקון דיווח' : 'הוספת דיווח') + '</h3><p>' + esc(person.name) + ' · ' + esc(date) + '</p>' + (item ? '<p class="small">במקור: ' + esc(item.orig || item.type + ' ' + item.time) + '</p>' : '') +
+    '<input type="hidden" id="fDate" value="' + iso(date) + '"><div class="row"><div><label for="fTime">שעה</label><input type="time" id="fTime" value="' + (item ? esc(item.time) : '') + '"></div><div><label for="fType">סוג</label>' + typeSelect(item ? item.type : 'כניסה') + '</div></div>' +
+    (item ? '<p class="small">שמירה מאשרת את הדיווח. הדיווח המקורי נשמר לידו.</p>' : '') + DLG_END +
+    '<button class="btn small" data-act="saveFix">שמירה</button>' + (item ? '<button class="btn small no" data-act="cancelFix">מחיקת הדיווח מהחישוב</button>' : '') + DLG_CLOSE);
+}
+$('admin').addEventListener('click', async function (e) {
+  const b = e.target.closest('button');
+  if (!b || busy) return;
+  const d = b.dataset;
+  if (d.back) return openAdmin();
+  if (d.m) {
+    if (person) return openPerson(person.email, addMonth(person.month, +d.m));
+    adMonth = addMonth(adMonth, +d.m);
+    return loadAdminMonth();
+  }
+  if (d.person) return openPerson(d.person, adMonth);
+  if (d.add) return fixForm(null, d.add);
+  if (d.abs) { form = { id: d.abs }; return dlg('<h3>לבטל את ההיעדרות?</h3><p>העובד יקבל על כך מייל.</p>' + DLG_END + '<button class="btn small no" data-act="cancelAbsFix">ביטול ההיעדרות</button><button class="btn sec small" data-act="close">להשאיר</button>'); }
+  if (d.fix) {
+    let found = null, date = '';
+    person.days.forEach(function (x) { x.items.forEach(function (i) { if (i.id === d.fix) { found = i; date = x.date; } }); });
+    return found && fixForm(found, date);
+  }
+  let call = null;
+  if (d.dec !== undefined) call = ['adminDecide', { kind: d.kind, ids: d.ids.split(','), approve: d.dec === '1' }];
+  if (d.cert) call = ['adminCert', { id: d.cert }];
+  if (d.send !== undefined) call = ['adminSend', { month: person ? person.month : adMonth, email: d.send }];
+  if (!call) return;
+  setBusy(true);
+  $('admin').querySelectorAll('button').forEach(function (x) { x.disabled = true; });
+  const r = await api(call[0], call[1]);
+  setBusy(false);
+  $('admin').querySelectorAll('button').forEach(function (x) { x.disabled = false; });
+  if (r.handled) return;
+  if (r.ok && r.reports) renderAdmin(r); else setMsg($('aMsg'), r.message || r.error, r.ok ? 'ok' : 'err');
+  $('aMsg').scrollIntoView({ block: 'center' });
+});
+
 // ---------- אתחול ----------
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(function () {});
@@ -527,7 +907,7 @@ if ('serviceWorker' in navigator) {
 }
 
 $('mainBtn').addEventListener('click', onMain);
-$('tripToggle').addEventListener('change', updateTripReason);
+$('otherBtn').addEventListener('click', openOther);
 $('approvalSend').addEventListener('click', approvalSend);
 $('approvalCancel').addEventListener('click', approvalCancel);
 $('approvalRetry').addEventListener('click', approvalRetry);
@@ -535,11 +915,11 @@ $('otSend').addEventListener('click', otSend);
 $('otLater').addEventListener('click', function () { otDismissed = true; renderOT(); });
 $('otOpen').addEventListener('click', function () { otDismissed = false; renderOT(); });
 $('notifBtn').addEventListener('click', enableNotifications);
-$('logout').addEventListener('click', function () { backToLogin(''); });
+document.addEventListener('click', function (e) { if (e.target.closest('.logout')) backToLogin(''); });
 
 setInterval(tickClock, 10000);
 document.addEventListener('visibilitychange', function () {
-  if (document.visibilityState === 'visible' && token && state && !busy) loadStatus(false);
+  if (document.visibilityState === 'visible' && token && state && !busy && !state.managerOnly && view === 'main') loadStatus(false);
 });
 </script>
 <script src="https://accounts.google.com/gsi/client" async defer onload="initGsi()"></script>
