@@ -66,6 +66,8 @@ h2{font-size:19px;color:var(--p);margin:22px 4px 6px}
 .tag.manual{background:var(--o);color:#fff;font-weight:bold}
 .tag.fix{background:#e8e0f5;color:#4a2c82}
 .tag.ok{background:#e6f4ea;color:#1b5e20}
+.tag.hol{background:#fff1e0;color:#9a3412;font-weight:bold}
+.tag.hard{background:#fdecea;color:var(--r);font-weight:bold}
 .tag.abs{background:#dfe7f3;color:var(--p)}
 .row{display:flex;gap:8px;align-items:center}
 .row>*{flex:1;min-width:0}
@@ -742,6 +744,8 @@ function statusTag(s) {
 function dayHtml(d, admin) {
   let c = '';
   if (d.free) c += '<div class="small">' + esc(d.free) + '</div>';
+  if (d.hol) c += '<div><span class="tag hol">' + esc(d.hol) + '</span></div>';
+  if (d.hard) c += '<div><span class="tag hard">קשה לקחת חופש</span>' + esc(d.hard) + '</div>';
   if (d.event) c += '<div><span class="tag trip">אירוע</span>' + esc(d.event) + '</div>';
   if (d.trip) c += '<div><span class="tag trip">טיול</span>' + esc(d.trip) + '</div>';
   if (d.absence) {
