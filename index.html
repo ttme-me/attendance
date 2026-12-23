@@ -96,6 +96,8 @@ dialog::backdrop{background:rgba(15,25,45,.5)}
 dialog h3{margin:0 0 8px;color:var(--p)}
 dialog label{display:block;margin-top:12px;font-size:16px;color:#5b6b7e}
 input[type=date],input[type=time],select{width:100%;font:inherit;font-size:18px;padding:11px;border:1px solid #b8c2cf;border-radius:10px;background:#fff;color:inherit;min-height:50px}
+.pick{border:1px solid #d5dce6;border-radius:12px;margin:12px 0 0;padding:6px 12px 8px}.pick legend{color:var(--p);font-weight:bold;padding:0 6px}
+dialog .pick label{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;font-size:18px;color:inherit}.pick input{width:22px;height:22px;flex:none}
 :focus-visible{outline:3px solid #7aa7e8;outline-offset:2px}
 </style>
 </head>
@@ -711,6 +713,14 @@ $('dlg').addEventListener('click', async function (e) {
       dlg('<h3>הדיווח נשלח. רפואה שלמה!</h3><div class="box yellow"><b>חובה לשלוח אישור מחלה למשרד:</b><br><a href="mailto:' + esc(r.cert) + '">' + esc(r.cert) + '</a></div><p class="small">שלחנו לך תזכורת גם במייל.</p><button class="btn small" data-act="close">הבנתי</button>');
     } else { closeDlg(); applyState(r); }
   }
+  if (a === 'sendRep') {
+    const picked = Array.from($('dlg').querySelectorAll('.rEmp:checked')).map(function (x) { return x.value; });
+    if (!picked.length) return dlgErr('יש לבחור לפחות עובד אחד.');
+    const data = { month: form.month, onlyMe: $('dlg').querySelector('[name=rTo]:checked').value === 'me', toEmps: $('rAlso').checked, emails: picked };
+    if ($('rAll').checked) { delete data.emails; if (!data.onlyMe || data.toEmps) data.emails = picked; }
+    const r = await sendForm('adminSend', data);
+    if (r) { closeDlg(); setMsg($('aMsg'), r.message, 'ok'); $('aMsg').scrollIntoView({ block: 'center' }); }
+  }
   if (a === 'saveFix' || a === 'cancelFix') {
     if (a === 'saveFix' && !$('fTime').value) return dlgErr('יש לבחור שעה.');
     const data = form.id ? { op: a === 'cancelFix' ? 'cancel' : 'edit', id: form.id } : { op: 'add', email: person.email, date: $('fDate').value };
@@ -730,7 +740,7 @@ $('dlg').addEventListener('click', async function (e) {
 
 // ---------- תצוגת חודש ----------
 const MONTHS = ['ינואר', 'פברואר', 'מרץ', 'אפריל', 'מאי', 'יוני', 'יולי', 'אוגוסט', 'ספטמבר', 'אוקטובר', 'נובמבר', 'דצמבר'];
-let curMonth = '', person = null, adMonth = '';
+let curMonth = '', person = null, adMonth = '', adPeople = [];
 function addMonth(m, n) { const d = new Date(Date.UTC(+m.substring(3), +m.substring(0, 2) - 1 + n, 1)); return String(d.getUTCMonth() + 1).padStart(2, '0') + '.' + d.getUTCFullYear(); }
 function monthNav(m) {
   return '<div class="month-nav"><button data-m="-1" aria-label="החודש הקודם">→</button><b>' + MONTHS[+m.substring(0, 2) - 1] + ' ' + m.substring(3) + '</b><button data-m="1" aria-label="החודש הבא">←</button></div>';
@@ -839,6 +849,7 @@ async function loadAdminMonth() {
   el.innerHTML = monthNav(m) + '<p class="small center">טוען...</p>';
   const r = await api('adminMonth', { month: m });
   if (r.handled || m !== adMonth || !$('aMonth')) return;
+  if (r.ok) adPeople = r.people;
   $('aMonth').innerHTML = monthNav(m) + (r.ok ? '<p class="small">לחיצה על עובד פותחת את החודש שלו, לצפייה ולתיקון.</p>' + r.people.map(function (x) {
     const n = [x.present + ' ימי נוכחות'];
     if (x.absent) n.push(x.absent + ' היעדרות');
@@ -846,7 +857,7 @@ async function loadAdminMonth() {
     if (x.missing) n.push(x.missing + ' עם חסר');
     if (x.pending) n.push(x.pending + ' ממתינים');
     return '<button class="person" data-person="' + esc(x.email) + '"><span class="n"><b>' + esc(x.name) + '</b><br><span class="small">' + n.join(' · ') + '</span></span><b>' + fmtHM(x.total) + '</b></button>';
-  }).join('') + '<button class="btn sec small" data-send="">שליחת דוח מעודכן למנהלים</button>' : '<div class="msg err">' + esc(r.error) + '</div>');
+  }).join('') + '<button class="btn small" data-rep="">הפקת דוח</button>' : '<div class="msg err">' + esc(r.error) + '</div>');
 }
 async function openPerson(email, m) {
   const r = await api('adminPerson', { email: email, month: m });
@@ -859,9 +870,25 @@ function renderPerson(r) {
   person = r;
   $('admin').innerHTML = '<button class="link" data-back="1">← חזרה לניהול</button><div id="aMsg" class="msg" role="status" hidden></div><div class="card"><div class="hello">' + esc(r.name) + '</div>' + monthNav(r.month) +
     '<div class="totals"><span>סה"כ שעות</span><span>' + fmtHM(r.total) + '</span></div></div><div class="card">' + r.days.map(function (d) { return dayHtml(d, true); }).join('') + '</div>' +
-    '<button class="btn small" data-send="' + esc(r.email) + '">שליחת דוח מעודכן לעובד ולמנהלים</button>';
+    '<button class="btn small" data-rep="' + esc(r.email) + '">הפקת דוח לעובד הזה</button>';
   if (r.message) setMsg($('aMsg'), r.message, 'ok');
 }
+function reportForm(email) {
+  const m = person ? person.month : adMonth;
+  form = { month: m };
+  dlg('<h3>הפקת דוח – ' + MONTHS[+m.substring(0, 2) - 1] + ' ' + m.substring(3) + '</h3>' +
+    '<fieldset class="pick"><legend>על מי הדוח?</legend><label><input type="checkbox" id="rAll"' + (email ? '' : ' checked') + '> <b>כל העובדים</b></label>' +
+    adPeople.map(function (x) { return '<label><input type="checkbox" class="rEmp" value="' + esc(x.email) + '"' + (!email || x.email === email ? ' checked' : '') + '> ' + esc(x.name) + '</label>'; }).join('') + '</fieldset>' +
+    '<fieldset class="pick"><legend>למי לשלוח?</legend><label><input type="radio" name="rTo" value="me" checked> רק אליי</label><label><input type="radio" name="rTo" value="all"> לכל המנהלים</label>' +
+    '<label><input type="checkbox" id="rAlso"> גם לעובדים שנבחרו, כל אחד את הדוח שלו</label></fieldset>' +
+    DLG_END + '<button class="btn small" data-act="sendRep">שליחה במייל</button>' + DLG_CLOSE);
+}
+$('dlg').addEventListener('change', function (e) {
+  const all = $('rAll'), emps = Array.from($('dlg').querySelectorAll('.rEmp'));
+  if (!all) return;
+  if (e.target === all) emps.forEach(function (x) { x.checked = all.checked; });
+  else if (e.target.className === 'rEmp') all.checked = emps.every(function (x) { return x.checked; });
+});
 function fixForm(item, date) {
   form = { id: item ? item.id : null };
   dlg('<h3>' + (item ? 'תיקון דיווח' : 'הוספת דיווח') + '</h3><p>' + esc(person.name) + ' · ' + esc(date) + '</p>' + (item ? '<p class="small">במקור: ' + esc(item.orig || item.type + ' ' + item.time) + '</p>' : '') +
@@ -880,6 +907,7 @@ $('admin').addEventListener('click', async function (e) {
     return loadAdminMonth();
   }
   if (d.person) return openPerson(d.person, adMonth);
+  if (d.rep !== undefined) return reportForm(d.rep);
   if (d.add) return fixForm(null, d.add);
   if (d.abs) { form = { id: d.abs }; return dlg('<h3>לבטל את ההיעדרות?</h3><p>העובד יקבל על כך מייל.</p>' + DLG_END + '<button class="btn small no" data-act="cancelAbsFix">ביטול ההיעדרות</button><button class="btn sec small" data-act="close">להשאיר</button>'); }
   if (d.fix) {
@@ -890,7 +918,6 @@ $('admin').addEventListener('click', async function (e) {
   let call = null;
   if (d.dec !== undefined) call = ['adminDecide', { kind: d.kind, ids: d.ids.split(','), approve: d.dec === '1' }];
   if (d.cert) call = ['adminCert', { id: d.cert }];
-  if (d.send !== undefined) call = ['adminSend', { month: person ? person.month : adMonth, email: d.send }];
   if (!call) return;
   setBusy(true);
   $('admin').querySelectorAll('button').forEach(function (x) { x.disabled = true; });
