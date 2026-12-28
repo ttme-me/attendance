@@ -255,11 +255,12 @@ function initGsi() {
     cancel_on_tap_outside: false
   });
   google.accounts.id.renderButton($('gbtn'), { theme: 'filled_blue', size: 'large', text: 'signin_with', shape: 'pill', locale: lang, width: 280 });
-  google.accounts.id.prompt();
+  if (!saved('session')) google.accounts.id.prompt();
 }
 
 function onCredential(resp) {
   token = resp.credential;
+  saved('session', '');
   if (reauthFn) { const f = reauthFn; reauthFn = null; f(true); return; }
   loadStatus(true);
 }
@@ -292,12 +293,14 @@ async function api(action, data, retry) {
   if (retry === undefined) retry = true;
   let r;
   try {
-    const resp = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action: action, idToken: token }, data || {})) });
+    const resp = await fetch(API_URL, { method: 'POST', body: JSON.stringify(Object.assign({ action: action, idToken: token, session: saved('session') || '' }, data || {})) });
     r = await resp.json();
+    if (r && r.session) saved('session', r.session);
   } catch (e) {
     return { ok: false, error: 'אין חיבור. נסו שוב.' };
   }
   if (r && r.authError) {
+    saved('session', '');
     if (retry) {
       const ok = await refreshToken();
       if (ok) return api(action, data, false);
@@ -1319,6 +1322,8 @@ $('admin').addEventListener('click', async function (e) {
 
 // ---------- אתחול ----------
 startLang();
+// מכשיר שכבר התחבר נכנס ישר, בלי לחכות לגוגל
+if (saved('session')) loadStatus(true);
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(function () {});
   navigator.serviceWorker.addEventListener('message', function (e) {
@@ -1337,11 +1342,11 @@ $('otSend').addEventListener('click', otSend);
 $('otLater').addEventListener('click', function () { otDismissed = true; renderOT(); });
 $('otOpen').addEventListener('click', function () { otDismissed = false; renderOT(); });
 $('notifBtn').addEventListener('click', enableNotifications);
-document.addEventListener('click', function (e) { if (e.target.closest('.logout')) backToLogin(''); });
+document.addEventListener('click', function (e) { if (e.target.closest('.logout')) { saved('session', ''); backToLogin(''); } });
 
 setInterval(tickClock, 10000);
 document.addEventListener('visibilitychange', function () {
-  if (document.visibilityState === 'visible' && token && state && !busy && !state.managerOnly && view === 'main') loadStatus(false);
+  if (document.visibilityState === 'visible' && (token || saved('session')) && state && !busy && !state.managerOnly && view === 'main') loadStatus(false);
 });
 </script>
 <script src="https://accounts.google.com/gsi/client" async defer onload="initGsi()"></script>
