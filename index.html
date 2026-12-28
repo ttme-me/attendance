@@ -1155,7 +1155,7 @@ function renderAdmin(h) {
   $('admin').innerHTML = '<div id="aMsg" class="msg" role="status" hidden></div><h2>ממתין לאישור' + (pendingCount ? ' <span class="badge">' + pendingCount + '</span>' : '') + '</h2>' + (p || '<div class="card">אין בקשות שממתינות.</div>') +
     (h.certs.length ? '<h2>חסר אישור מחלה</h2><div class="card">' + h.certs.map(function (c) { return '<div class="person"><span class="n">' + esc(c.name) + '<br><span class="small">' + esc(range(c)) + '</span></span><button class="edit" data-cert="' + esc(c.id) + '">האישור התקבל</button></div>'; }).join('') + '</div>' : '') +
     '<h2>עכשיו (' + esc(h.time) + ')</h2><div class="card">' + (h.people.map(function (x) { return '<div class="person"><span class="dot ' + x.state + '"></span><span class="n">' + esc(x.name) + roleTag(x) + '</span><span class="small">' + lab[x.state] + esc(x.time) + (x.kind ? (x.time ? ' · ' : '') + esc(x.kind) : '') + (x.pending ? ' · ממתין' : '') + '</span></div>'; }).join('') || 'אין עובדים פעילים.') + '</div>' +
-    '<button class="btn sec small" data-staff="1">עובדים: הוספה ועריכה</button><h2>שעות חודשיות</h2><div class="card" id="aMonth"></div><div class="center"><button class="link logout">התנתקות</button></div>';
+    '<button class="btn sec small" data-staff="1">עובדים ואחראים: צפייה, הוספה ועריכה</button><h2>שעות חודשיות</h2><div class="card" id="aMonth"></div><div class="center"><button class="link logout">התנתקות</button></div>';
   if (h.message) setMsg($('aMsg'), h.message, 'ok');
   loadAdminMonth();
 }
@@ -1181,9 +1181,18 @@ function renderStaff(r) {
     return '<button class="person" data-emp="' + esc(e.email) + '"><span class="n"><b>' + esc(e.name) + '</b>' + roleTag(e) + (e.lang === 'en' ? ' <span class="tag abs">English</span>' : '') + '<br><span class="small">' + (e.job ? esc(e.job) + '<br>' : '') + esc(mailTxt(e.email)) + (s ? '<br>אחראי: ' + esc(s.name) : '') + '</span></span><span class="small">עריכה</span></button>';
   };
   const on = staff.filter(function (e) { return e.active; }), off = staff.filter(function (e) { return !e.active; });
+  const heads = on.filter(function (e) { return e.lead || on.some(function (x) { return x.sup === e.email; }); });
+  const under = function (h) { return on.filter(function (x) { return x.sup === h.email; }); };
+  const rest = on.filter(function (e) { return heads.indexOf(e) < 0 && !heads.some(function (h) { return h.email === e.sup; }); });
+  const groups = heads.map(function (h) {
+    const list = under(h);
+    return '<h3><span>אחראי:</span> <span data-notr>' + esc(h.name) + '</span> (' + list.length + ')</h3><div class="card" data-group="' + esc(h.email) + '">' + row(h) +
+      '<div style="margin-inline-start:14px;border-inline-start:3px solid #c9d3e6;padding-inline-start:10px">' + (list.map(row).join('') || '<p class="small">אין עדיין עובדים תחתיו.</p>') + '</div></div>';
+  }).join('');
   $('admin').innerHTML = '<button class="link" data-back="1">← חזרה לניהול</button><div id="aMsg" class="msg" role="status" hidden></div>' + joinCards(r.joins) +
     '<button class="btn small" data-emp="">הוספת עובד</button><button class="btn sec small" data-share="1">שליחת קישור להצטרפות</button>' +
-    '<h2>עובדים פעילים (' + on.length + ')</h2><div class="card">' + (on.map(row).join('') || 'אין עובדים פעילים.') + '</div>' +
+    '<h2>עובדים פעילים (' + on.length + ')</h2>' + groups +
+    (rest.length ? (heads.length ? '<h3>בלי אחראי (' + rest.length + ')</h3>' : '') + '<div class="card">' + rest.map(row).join('') + '</div>' : (heads.length ? '' : '<div class="card">אין עובדים פעילים.</div>')) +
     (off.length ? '<h2>לא פעילים (' + off.length + ')</h2><div class="card">' + off.map(row).join('') + '</div>' : '');
   if (r.message) setMsg($('aMsg'), r.message, 'ok');
 }
