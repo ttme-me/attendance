@@ -15,7 +15,7 @@
 *{box-sizing:border-box}
 [hidden]{display:none!important}
 body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Arial,sans-serif;background:#f4f7fb;color:#1c2833;font-size:18px}
-header{text-align:center;padding:14px 12px 8px}
+header{position:relative;text-align:center;padding:14px 12px 8px}
 #logo{max-height:96px;max-width:60%;display:block;margin:0 auto 6px}
 h1{margin:0;font-size:22px;color:var(--p)}
 .sub{color:#5b6b7e;font-size:16px}
@@ -55,6 +55,11 @@ ul.list li:last-child{border-bottom:0}
 li.rejected span.t{text-decoration:line-through;color:var(--r)}
 .totals{display:flex;justify-content:space-between;margin-top:10px;font-weight:bold}
 .quota{color:#5b6b7e;font-size:15px;margin-top:6px}
+.tagc{}
+#langBtn{position:absolute;top:12px;inset-inline-end:12px;min-height:40px;min-width:76px}
+html[dir=ltr] .month-nav button{transform:scaleX(-1)}
+html[dir=ltr] .person{text-align:left}
+html[dir=ltr] .tag{margin:0 0 0 6px}
 .link{background:none;border:0;color:#5b6b7e;text-decoration:underline;font-size:16px;font-family:inherit;cursor:pointer;padding:12px}
 body.nav{padding-bottom:74px}
 nav{position:fixed;bottom:0;left:0;right:0;background:#fff;border-top:1px solid #d5dce6;display:flex;justify-content:center;z-index:5;padding-bottom:env(safe-area-inset-bottom)}
@@ -103,6 +108,7 @@ dialog .pick label{display:flex;align-items:center;gap:10px;margin:0;min-height:
 </head>
 <body>
 <header>
+  <button id="langBtn" class="edit" lang="en" data-notr="1">English</button>
   <img id="logo" src="logo.png" alt="" onerror="this.style.display='none'">
   <h1>תלמוד תורה מעלה אפרים</h1>
   <div class="sub">דיווח נוכחות</div>
@@ -162,8 +168,9 @@ dialog .pick label{display:flex;align-items:center;gap:10px;margin:0;min-height:
     <div class="card">
       <b>הדיווחים של היום</b>
       <ul id="todayList" class="list"></ul>
-      <div class="totals"><span>סה"כ היום</span><span id="todayTotal">0:00</span></div>
-      <div class="totals"><span>סה"כ מתחילת החודש</span><span id="monthTotal">0:00</span></div>
+      <div id="shiftBox" class="totals" hidden></div>
+      <div class="totals hrs"><span>סה"כ היום</span><span id="todayTotal">0:00</span></div>
+      <div class="totals hrs"><span>סה"כ מתחילת החודש</span><span id="monthTotal">0:00</span></div>
       <div id="quota" class="quota" hidden></div>
     </div>
 
@@ -175,6 +182,9 @@ dialog .pick label{display:flex;align-items:center;gap:10px;margin:0;min-height:
 
   <!-- מסך 3: החודש שלי -->
   <section id="month" hidden></section>
+
+  <!-- הצוות שלי (אחראי) -->
+  <section id="team" hidden></section>
 
   <!-- מסך 4: ניהול -->
   <section id="admin" hidden></section>
@@ -197,7 +207,7 @@ function esc(s) {
 }
 function fmtHM(m) { m = Math.round(m); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }
 function show(id) {
-  ['loading', 'login', 'main', 'month', 'admin'].forEach(function (x) { $(x).hidden = (x !== id); });
+  ['loading', 'login', 'main', 'month', 'team', 'admin'].forEach(function (x) { $(x).hidden = (x !== id); });
   const nav = !!state && id !== 'login' && id !== 'loading';
   $('nav').hidden = !nav;
   document.body.classList.toggle('nav', nav);
@@ -222,7 +232,7 @@ function initGsi() {
     auto_select: true,
     cancel_on_tap_outside: false
   });
-  google.accounts.id.renderButton($('gbtn'), { theme: 'filled_blue', size: 'large', text: 'signin_with', shape: 'pill', locale: 'he', width: 280 });
+  google.accounts.id.renderButton($('gbtn'), { theme: 'filled_blue', size: 'large', text: 'signin_with', shape: 'pill', locale: lang, width: 280 });
   google.accounts.id.prompt();
 }
 
@@ -249,7 +259,7 @@ function refreshToken() {
 function backToLogin(msgText) {
   token = null; state = null; pending = null; pendingCount = 0; goHandled = false;
   if ($('dlg').open) $('dlg').close();
-  $('admin').innerHTML = ''; $('month').innerHTML = '';
+  $('admin').innerHTML = ''; $('month').innerHTML = ''; $('team').innerHTML = '';
   stopWatch();
   try { google.accounts.id.disableAutoSelect(); } catch (e) {}
   show('login');
@@ -286,6 +296,7 @@ async function loadStatus(first) {
     return;
   }
   state = r;
+  if (first) pickLang();
   if (r.managerOnly) { if (first) openAdmin(); return; }
   if (first) show('main');
   render();
@@ -334,9 +345,12 @@ function render() {
     if (it.tripDay) tags += '<span class="tag trip">טיול</span>';
     if (it.status === 'ממתין לאישור') tags += '<span class="tag pend">ממתין לאישור</span>';
     if (it.status === 'נדחה') tags += '<span class="tag rej">נדחה</span>';
-    return '<li class="' + (it.status === 'נדחה' ? 'rejected' : '') + '"><span class="t">' + esc(it.time) + ' · ' + esc(it.type) + '</span><span>' + tags + '</span></li>';
+    return '<li class="' + (it.status === 'נדחה' ? 'rejected' : '') + '"><span class="t">' + (it.day ? esc(it.day) + ' ' : '') + esc(it.time) + ' · ' + esc(it.type) + '</span><span>' + tags + '</span></li>';
   }).join('') : '<li>עוד אין דיווחים היום</li>';
 
+  document.querySelectorAll('.hrs').forEach(function (x) { x.hidden = !!state.guard; });
+  $('shiftBox').hidden = !state.guard;
+  if (state.guard) $('shiftBox').innerHTML = '<span>משמרות מתחילת החודש</span><span>' + shiftTxt(state.shifts) + '</span>';
   $('todayTotal').textContent = fmtHM(state.todayMinutes || 0);
   $('monthTotal').textContent = fmtHM(state.monthMinutes || 0);
 
@@ -566,9 +580,9 @@ function notify(title) {
   if (!('serviceWorker' in navigator)) return false;
   lastNotify = now;
   navigator.serviceWorker.ready.then(function (reg) {
-    return reg.showNotification(title, {
-      body: 'לחצו לפתיחת האפליקציה',
-      icon: 'logo.png', badge: 'logo.png', tag: 'punch', lang: 'he', dir: 'rtl',
+    return reg.showNotification(tr(title), {
+      body: tr('לחצו לפתיחת האפליקציה'),
+      icon: 'logo.png', badge: 'logo.png', tag: 'punch', lang: lang, dir: lang === 'en' ? 'ltr' : 'rtl',
       vibrate: [200, 100, 200]
     });
   }).catch(function () {});
@@ -576,10 +590,168 @@ function notify(title) {
   return true;
 }
 
+// ---------- שומרים ----------
+function shiftTxt(c) { return (c.reg + c.fri + c.sat) + (c.fri || c.sat ? ' (' + [c.fri ? c.fri + ' בשישי' : '', c.sat ? c.sat + ' בשבת' : ''].filter(Boolean).join(', ') + ')' : ''); }
+function tm(i) { return esc(i.time) + (i.next ? ' למחרת' : ''); }
+function sumRows(r) {
+  return r.guard ? '<div class="totals"><span>משמרות</span><span>' + shiftTxt(r.shifts) + '</span></div>'
+    : '<div class="totals"><span>סה"כ שעות</span><span>' + fmtHM(r.total) + '</span></div>';
+}
+function roleTag(x) { return x.guard ? ' <span class="tag abs">שומר</span>' : x.clean ? ' <span class="tag abs">ניקיון</span>' : ''; }
+// ---------- הצוות שלי (אחראי, צפייה בלבד) ----------
+let teamMonth = '', teamEmail = '';
+async function openTeam(m) {
+  teamMonth = m; teamEmail = '';
+  const el = $('team');
+  if (view !== 'team') { el.innerHTML = '<div class="card center">טוען...</div>'; show('team'); window.scrollTo(0, 0); }
+  const r = await api('team', { month: m });
+  if (r.handled || teamMonth !== m || teamEmail) return;
+  if (!r.ok) { el.innerHTML = '<div class="msg err">' + esc(r.error) + '</div>'; return; }
+  const lab = { in: 'נמצא מ-', out: 'יצא ב-', abs: 'היעדרות', none: 'לא דיווח' };
+  el.innerHTML = '<h2>עכשיו (' + esc(r.time) + ')</h2><div class="card">' + r.people.map(function (x) {
+    return '<div class="person"><span class="dot ' + x.state + '"></span><span class="n">' + esc(x.name) + '</span><span class="small">' + lab[x.state] + esc(x.time) + (x.pending ? ' · ממתין' : '') + '</span></div>';
+  }).join('') + '</div><button class="btn sec small" data-refresh="1">רענון</button><h2>הדיווחים של הצוות</h2><div class="card">' + monthNav(m) + '<p class="small">לחיצה על שם פותחת את כל הדיווחים בחודש.</p>' +
+    r.list.map(function (x) {
+      return '<button class="person" data-person="' + esc(x.email) + '"><span class="n"><b>' + esc(x.name) + '</b><br><span class="small">' + x.present + ' ימי נוכחות' + (x.missing ? ' · ' + x.missing + ' עם חסר' : '') + '</span></span><b>' + (x.guard ? shiftTxt(x.shifts) : fmtHM(x.total)) + '</b></button>';
+    }).join('') + '</div>';
+}
+async function openTeamPerson(email, m) {
+  teamEmail = email;
+  const r = await api('teamPerson', { email: email, month: m });
+  if (r.handled || teamEmail !== email) return;
+  if (!r.ok) { $('team').insertAdjacentHTML('afterbegin', '<div class="msg err">' + esc(r.error) + '</div>'); return; }
+  teamMonth = r.month;
+  $('team').innerHTML = '<button class="link" data-back="1">חזרה לצוות</button><div class="card"><div class="hello">' + esc(r.name) + '</div>' + monthNav(r.month) + sumRows(r) + '</div><div class="card">' +
+    r.days.map(function (d) { return dayHtml(d, false, r.guard); }).join('') + '</div>';
+  window.scrollTo(0, 0);
+}
+$('team').addEventListener('click', function (e) {
+  const b = e.target.closest('button');
+  if (!b) return;
+  if (b.dataset.back || b.dataset.refresh) return openTeam(teamMonth);
+  if (b.dataset.person) return openTeamPerson(b.dataset.person, teamMonth);
+  if (b.dataset.m) { const m = addMonth(teamMonth, +b.dataset.m); return teamEmail ? openTeamPerson(teamEmail, m) : openTeam(m); }
+});
+
+// ---------- שפה ----------
+// הקוד כתוב בעברית; באנגלית הטקסטים מתורגמים כשהם מוצגים. טקסט שאינו במילון (שמות, הערות) נשאר כמו שהוא.
+var lang = 'he';
+const EN = {
+  'תלמוד תורה מעלה אפרים': 'Talmud Torah Maale Efraim', 'דיווח נוכחות': 'Attendance', 'דיווח נוכחות – תלמוד תורה מעלה אפרים': 'Attendance – Talmud Torah Maale Efraim', 'טוען...': 'Loading...',
+  'כדי לדווח נוכחות יש להיכנס עם חשבון Google.': 'To report attendance, sign in with your Google account.', 'שלום,': 'Hello,',
+  'דיווח כניסה': 'Report entry', 'דיווח יציאה': 'Report exit', 'דיווח אחר (מחלה, חופשה, עבודה מרחוק ועוד)': 'Other report (sick leave, vacation and more)',
+  'סיבה (למשל: טיול כיתתי, סידור עבור המוסד)': 'Reason (for example: an errand for the school)', 'שליחה לאישור': 'Send for approval', 'לנסות שוב לאתר מיקום': 'Try to find location again',
+  'ביטול': 'Cancel', 'סיבה לשעות הנוספות': 'Reason for the overtime', 'שליחת בקשה': 'Send request', 'לא עכשיו': 'Not now', 'עברת היום את מכסת השעות.': 'You passed your daily hours today.',
+  'שליחת בקשה לשעות נוספות': 'Send overtime request', 'בקשה לשעות נוספות נשלחה – ממתינה לדיון': 'Overtime request sent, waiting for a decision', 'הדיווחים של היום': "Today's reports",
+  'סה"כ היום': 'Total today', 'סה"כ מתחילת החודש': 'Total this month', 'הפעלת התראות': 'Turn on notifications', 'התנתקות': 'Sign out',
+  "כדי לקבל התראות: לחצו על כפתור השיתוף ← 'הוספה למסך הבית', ופתחו מהאייקון.": "To get notifications: tap Share, then 'Add to Home Screen', and open the app from its icon.",
+  'אין חיבור. נסו שוב.': 'No connection. Please try again.', 'ההתחברות פגה. יש להיכנס מחדש.': 'Your session has expired. Please sign in again.',
+  'ממתין לאישור': 'Waiting for approval', 'נרשם ידנית': 'Entered manually', 'תוקן על ידי המנהל': 'Corrected by the manager', 'נוסף על ידי המנהל': 'Added by the manager', 'בוטל על ידי המנהל': 'Cancelled by the manager',
+  'טיול': 'Trip', 'נדחה': 'Rejected', 'בוטל': 'Cancelled', 'אושר': 'Approved', 'עוד אין דיווחים היום': 'No reports yet today', 'משמרות מתחילת החודש': 'Shifts this month', 'משמרות': 'Shifts',
+  'כדי לדווח יש לאשר גישה למיקום. בהגדרות הדפדפן: הרשאות האתר ← מיקום ← לאפשר.': 'To report, please allow location access. In the browser settings: Site permissions, Location, Allow.',
+  'לא הצלחנו לאתר מיקום. צאו לאזור פתוח ונסו שוב.': 'We could not find your location. Go to an open area and try again.', 'מאתר מיקום...': 'Finding your location...', 'שולח...': 'Sending...',
+  'הדיווח נרשם': 'Your report was recorded', 'אירעה שגיאה. נסו שוב.': 'Something went wrong. Please try again.', 'אירעה שגיאה בשרת. נסו שוב.': 'Server error. Please try again.', 'השרת עמוס. נסו שוב בעוד רגע.': 'The server is busy. Please try again in a moment.',
+  'יש לכתוב סיבה.': 'Please write a reason.', 'יש לכתוב סיבה לשעות הנוספות.': 'Please write a reason for the overtime.', 'הבקשה נרשמה ותידון בסוף החודש': 'Your request was recorded and will be decided at the end of the month',
+  'הגעת לתלמוד תורה – לדווח כניסה?': 'You arrived at the school. Report entry?', 'יצאת מהתלמוד תורה – לדווח יציאה?': 'You left the school. Report exit?', 'לחצו לפתיחת האפליקציה': 'Tap to open the app',
+  'סה"כ שעות': 'Total hours', 'דיווח': 'Report', 'החודש שלי': 'My month', 'ניהול': 'Manage', 'הצוות שלי': 'My team', 'דיווח אחר': 'Other report', 'היעדרות': 'Absence', 'כניסה': 'Entry', 'יציאה': 'Exit',
+  'מחלה': 'Sick leave', 'חופשה': 'Vacation', 'סיבה אחרת': 'Other reason', 'עבודה מרחוק': 'Remote work', 'יום טיול': 'Trip day', 'דיווח ידני': 'Manual report', 'דיווח ידני (במקרה של תקלה)': 'Manual report (if something went wrong)', 'סגירה': 'Close',
+  'הכניסה תירשם עכשיו, בלי מיקום, ותחכה לאישור המנהל. בסוף היום יש לדווח יציאה כרגיל.': "Entry will be recorded now, without location, and will wait for the manager's approval. Report exit as usual at the end of the day.",
+  'הכניסה תירשם עכשיו, בלי מיקום. בסוף היום יש לדווח יציאה כרגיל.': 'Entry will be recorded now, without location. Report exit as usual at the end of the day.',
+  'הערה (לא חובה)': 'Note (optional)', 'חובה לשלוח אישור מחלה למשרד.': 'You must send a sick note to the office.', 'חובה לשלוח אישור מחלה למשרד:': 'You must send a sick note to the office:',
+  'מתאריך': 'From', 'עד תאריך': 'To', 'מה הסיבה?': 'What is the reason?', 'שליחה לאישור המנהל': "Send for the manager's approval", 'שמירה': 'Save', 'איזה טיול?': 'Which trip?', "למשל: טיול שנתי כיתה ד'": 'For example: annual class trip',
+  'תאריך': 'Date', 'שעה': 'Time', 'סוג': 'Type', 'מה קרה?': 'What happened?', 'למשל: לא הייתה קליטה': 'For example: there was no reception', 'יש לכתוב איזה טיול.': 'Please write which trip.',
+  'יש לבחור תאריך ושעה.': 'Please choose a date and time.', 'יש לכתוב מה קרה.': 'Please write what happened.', 'יש לבחור תאריך.': 'Please choose a date.', 'יש לבחור כניסה או יציאה.': 'Please choose entry or exit.', 'יש לבחור סיבה.': 'Please choose a reason.',
+  'שימו לב, בתאריכים האלה יש:': 'Please note, on these dates there is:', 'כדאי לבחור תאריכים אחרים, או לשלוח בכל זאת.': 'It is better to choose other dates, or you can send anyway.', 'לשלוח בכל זאת': 'Send anyway',
+  'הדיווח נשלח. רפואה שלמה!': 'Your report was sent. Get well soon!', 'שלחנו לך תזכורת גם במייל.': 'We also sent you a reminder by email.', 'הבנתי': 'OK',
+  'קשה לקחת חופש': 'Hard to take time off', 'אירוע': 'Event', 'חסר אישור מחלה': 'Sick note missing', 'חסרה יציאה': 'Exit missing', 'חסרה כניסה': 'Entry missing', 'אין דיווח': 'No report', 'ימי נוכחות': 'Days worked',
+  'דיווח אחר או בקשת חופשה': 'Other report or vacation request', 'לבטל את הבקשה?': 'Cancel this request?', 'ביטול הבקשה': 'Cancel request', 'להשאיר': 'Keep it', 'החודש הקודם': 'Previous month', 'החודש הבא': 'Next month',
+  'הדיווח נשלח לאישור המנהל': "Your report was sent for the manager's approval", 'הדיווח הידני נשלח לאישור המנהל': "Your manual report was sent for the manager's approval", 'הבקשה נשלחה לאישור המנהל': "Your request was sent for the manager's approval",
+  'ההיעדרות נרשמה': 'Your absence was recorded', 'הבקשה בוטלה': 'Your request was cancelled', 'הבקשה לא נמצאה.': 'The request was not found.', 'היעדרות שאושרה וכבר התחילה – רק המנהל יכול לבטל.': 'This absence was approved and has started. Only the manager can cancel it.',
+  'אי אפשר לדווח על זמן שעוד לא הגיע.': 'You cannot report a time that has not come yet.', 'כבר קיים דיווח כזה באותה שעה.': 'There is already a report like this at that time.', 'תאריך הסיום מוקדם מתאריך ההתחלה.': 'The end date is before the start date.',
+  'אפשר לבקש עד 60 ימים בבקשה אחת.': 'You can request up to 60 days at a time.', 'התאריך רחוק מדי. פנו למנהל.': 'The date is too far away. Please contact the manager.', 'יש לכתוב את הסיבה.': 'Please write the reason.', 'כבר קיימת היעדרות בתאריכים האלה.': 'There is already an absence on these dates.',
+  'המערכת עוד לא הוגדרה (חסר מיקום המוסד). פנו למנהל.': 'The system is not set up yet. Please contact the manager.', 'לא נמצאה חריגה היום.': 'No overtime was found today.', 'סוג הדיווח אינו מוכר.': 'Unknown report type.',
+  'רענון': 'Refresh', 'הדיווחים של הצוות': "Team's reports", 'לחיצה על שם פותחת את כל הדיווחים בחודש.': 'Tap a name to see all reports of the month.', 'חזרה לצוות': 'Back to team', 'לא דיווח': 'No report yet', 'אין עובדים שרשומים תחתיך.': 'No employees are listed under you.',
+  'ראשון': 'Sunday', 'שני': 'Monday', 'שלישי': 'Tuesday', 'רביעי': 'Wednesday', 'חמישי': 'Thursday', 'שישי': 'Friday', 'שבת': 'Saturday', 'מוצאי שבת': 'Saturday night', 'יום חופשי': 'Day off'
+};
+const EN_RULES = [
+  [/^(כניסה|יציאה) (\d\d:\d\d)( למחרת)?$/, function (m, t, h, n) { return EN[t] + ' ' + h + (n ? ' (next day)' : ''); }],
+  [/^((?:\d\d\.\d\d )?\d\d:\d\d) · (כניסה|יציאה)$/, function (m, h, t) { return h + ' · ' + EN[t]; }],
+  [/^נרשמה (כניסה|יציאה) ב-(.*)$/, function (m, t, h) { return EN[t] + ' recorded at ' + h; }],
+  [/^כבר דיווחת (כניסה|יציאה)\. רענן את הדף\.$/, function (m, t) { return 'You already reported ' + EN[t].toLowerCase() + '. Please refresh the page.'; }],
+  [/^דיווח (כניסה|יציאה)( \((.*)\))?$/, function (m, t, x, k) { return 'Report ' + EN[t].toLowerCase() + (k ? ' (' + tr(k) + ')' : ''); }],
+  [/^היום רשום לך: (.*?)( \(ממתין לאישור\))?$/, function (m, k, p) { return 'Today you are listed as: ' + tr(k) + (p ? ' (waiting for approval)' : ''); }],
+  [/^היום יום טיול: (.*)\. אפשר לדווח מכל מקום\.$/, 'Today is a trip day: $1. You can report from anywhere.'],
+  [/^מכסה יומית: (.*) · נשארו (.*)$/, 'Daily hours: $1 · $2 left'],
+  [/^עברת היום את מכסת השעות \(מכסה: (.*), בפועל: (.*)\)\. .*$/, 'You passed your daily hours today (limit: $1, actual: $2). The extra hours count only if the manager approves them at the end of the month.'],
+  [/^המיקום לא מדויק מספיק \(±(\d+) מ'\)\. .*$/, "Your location is not accurate enough (±$1 m). You can try again, or send the report for the manager's approval."],
+  [/^אתם נמצאים מחוץ לתלמוד תורה \(מרחק: (\d+) מ'\)\. .*$/, "You are outside the school (distance: $1 m). You can send the report for the manager's approval."],
+  [/^המשתמש (\S+) אינו רשום במערכת\. פנו למנהל\.$/, 'The user $1 is not registered. Please contact the manager.'],
+  [/^אפשר עד (\d+) ימים אחורה\.( ביציאה אחרי חצות, יש לבחור את התאריך של יום היציאה\.)? .*$/, function (m, n, x) { return 'Up to ' + n + ' days back.' + (x ? ' If you left after midnight, choose the date you left.' : '') + ' The report will be marked "Entered manually" and will count after the manager approves it.'; }],
+  [/^אפשר לדווח ידנית עד (\d+) ימים אחורה\. .*$/, 'You can report manually up to $1 days back. For older corrections, please contact the manager.'],
+  [/^(.*)\. חובה לשלוח אישור מחלה למשרד: (.*)$/, function (m, a, e) { return tr(a) + '. You must send a sick note to the office: ' + e; }],
+  [/^הוזן ב-([\d.: ]+)(: .*)?$/, function (m, d, x) { return 'Entered on ' + d + (x || ''); }], [/^במקור: (כניסה|יציאה) (.*)$/, function (m, t, h) { return 'Originally: ' + EN[t] + ' ' + h; }],
+  [/^(ינואר|פברואר|מרץ|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר) (\d{4})$/, function (m, n, y) { return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][MONTHS.indexOf(n)] + ' ' + y; }],
+  [/^(\d+) \((?:(\d+) בשישי)?(?:, )?(?:(\d+) בשבת)?\)$/, function (m, n, f, s) { return n + ' (' + [f ? f + ' on Friday' : '', s ? s + ' on Saturday' : ''].filter(Boolean).join(', ') + ')'; }],
+  [/^עכשיו \((.*)\)$/, 'Now ($1)'], [/^נמצא מ-(\d\d:\d\d)( אתמול)?( · ממתין)?$/, function (m, h, y, p) { return 'Here since ' + h + (y ? ' yesterday' : '') + (p ? ' · pending' : ''); }],
+  [/^יצא ב-(\d\d:\d\d)( · ממתין)?$/, function (m, h, p) { return 'Left at ' + h + (p ? ' · pending' : ''); }], [/^(\d+) ימי נוכחות(?: · (\d+) עם חסר)?$/, function (m, n, x) { return n + ' days worked' + (x ? ' · ' + x + ' incomplete' : ''); }],
+  [/^(\d\d\.\d\d\.\d{4}) – קשה לקחת חופש: (.*)$/, '$1 – Hard to take time off: $2'], [/^(\d\d\.\d\d\.\d{4}) – טיול: (.*)$/, '$1 – Trip: $2']
+];
+function tr(t) {
+  if (lang !== 'en' || !/[\u0590-\u05FF]/.test(t)) return t;
+  const k = t.trim();
+  if (EN[k]) return t.replace(k, function () { return EN[k]; });
+  for (const r of EN_RULES) if (r[0].test(k)) return k.replace(r[0], r[1]);
+  return t;
+}
+function trNode(n) {
+  if (n.nodeType === 3) {
+    if (n.parentNode && n.parentNode.closest && n.parentNode.closest('script,style,[data-notr]')) return;
+    const v = n.nodeValue, x = tr(v);
+    if (x !== v) { n.he = v; n.en = x; n.nodeValue = x; }
+  } else if (n.nodeType === 1 && !/^(SCRIPT|STYLE)$/.test(n.tagName)) {
+    ['placeholder', 'aria-label'].forEach(function (a) {
+      const v = n.getAttribute(a), x = v && tr(v);
+      if (v && x !== v) { n['he-' + a] = v; n.setAttribute(a, x); }
+    });
+    n.childNodes.forEach(trNode);
+  }
+}
+function toHe(n) {
+  if (n.nodeType === 3) { if (n.he && n.nodeValue === n.en) n.nodeValue = n.he; return; }
+  ['placeholder', 'aria-label'].forEach(function (a) { if (n['he-' + a]) n.setAttribute(a, n['he-' + a]); });
+  n.childNodes.forEach(toHe);
+}
+function setLang(l) {
+  lang = l;
+  document.documentElement.lang = l;
+  document.documentElement.dir = l === 'en' ? 'ltr' : 'rtl';
+  $('langBtn').textContent = l === 'en' ? 'עברית' : 'English';
+  $('langBtn').lang = l === 'en' ? 'he' : 'en';
+  if (l === 'en') trNode(document.body); else toHe(document.body);
+  document.title = l === 'en' ? EN['דיווח נוכחות – תלמוד תורה מעלה אפרים'] : 'דיווח נוכחות – תלמוד תורה מעלה אפרים';
+}
+function saved(k, v) { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch (e) {} return null; }
+function startLang() {
+  new MutationObserver(function (ms) {
+    if (lang !== 'en') return;
+    ms.forEach(function (m) { if (m.type === 'childList') m.addedNodes.forEach(trNode); else trNode(m.target); });
+  }).observe(document.body, { childList: true, characterData: true, subtree: true });
+  setLang(saved('langPick') || saved('langLast') || 'he');
+}
+// אחרי הכניסה: מה שהעובד בחר בכפתור, ואם לא בחר – מה שהמנהל קבע בגיליון. מנהל רואה תמיד עברית.
+function pickLang() {
+  $('langBtn').hidden = !!state.manager;
+  const l = state.manager ? 'he' : (saved('langPick') || state.lang || 'he');
+  saved('langLast', l);
+  if (l !== lang) setLang(l);
+}
+$('langBtn').addEventListener('click', function () { const l = lang === 'en' ? 'he' : 'en'; saved('langPick', l); setLang(l); });
+
 // ---------- ניווט ----------
 function renderNav() {
   const tabs = [];
   if (!state.managerOnly) tabs.push(['main', 'דיווח'], ['month', 'החודש שלי']);
+  if (state.team) tabs.push(['team', 'הצוות שלי']);
   if (state.manager) tabs.push(['admin', 'ניהול']);
   $('nav').innerHTML = tabs.map(function (t) {
     return '<button data-tab="' + t[0] + '"' + (view === t[0] ? ' class="on" aria-current="page"' : '') + '>' + t[1] +
@@ -591,6 +763,7 @@ $('nav').addEventListener('click', function (e) {
   if (!b || busy) return;
   if (b.dataset.tab === 'main') { show('main'); loadStatus(false); }
   if (b.dataset.tab === 'month') openMonth(state.date.substring(3));
+  if (b.dataset.tab === 'team') openTeam(state.date.substring(3));
   if (b.dataset.tab === 'admin') openAdmin();
 });
 
@@ -614,7 +787,7 @@ const DLG_END = '<div id="dErr" class="msg" role="alert" hidden></div>';
 const DLG_CLOSE = '<button class="btn sec small" data-act="close">ביטול</button>';
 function iso(ds) { return ds.split('.').reverse().join('-'); }
 function shiftIso(ds, n) { const p = ds.split('.'); return new Date(Date.UTC(+p[2], +p[1] - 1, +p[0] + n)).toISOString().substring(0, 10); }
-function typeSelect(v) { return '<select id="fType"><option' + (v === 'כניסה' ? ' selected' : '') + '>כניסה</option><option' + (v === 'יציאה' ? ' selected' : '') + '>יציאה</option></select>'; }
+function typeSelect(v) { return '<select id="fType"><option value="כניסה"' + (v === 'כניסה' ? ' selected' : '') + '>כניסה</option><option value="יציאה"' + (v === 'יציאה' ? ' selected' : '') + '>יציאה</option></select>'; }
 
 let form = null;
 function openOther() {
@@ -650,7 +823,7 @@ function tripForm() {
 }
 
 function manualForm() {
-  dlg('<h3>דיווח ידני</h3><p class="small">אפשר עד ' + state.manualDays + ' ימים אחורה. הדיווח יסומן "נרשם ידנית" וייספר אחרי אישור המנהל.</p>' +
+  dlg('<h3>דיווח ידני</h3><p class="small">אפשר עד ' + state.manualDays + ' ימים אחורה.' + (state.free ? ' ביציאה אחרי חצות, יש לבחור את התאריך של יום היציאה.' : '') + ' הדיווח יסומן "נרשם ידנית" וייספר אחרי אישור המנהל.</p>' +
     '<label for="fDate">תאריך</label><input type="date" id="fDate" value="' + iso(state.date) + '" min="' + shiftIso(state.date, -state.manualDays) + '" max="' + iso(state.date) + '">' +
     '<div class="row"><div><label for="fTime">שעה</label><input type="time" id="fTime"></div><div><label for="fType">סוג</label>' + typeSelect(state.nextAction) + '</div></div>' +
     '<label for="fNote">מה קרה?</label><input type="text" id="fNote" maxlength="300" placeholder="למשל: לא הייתה קליטה">' + DLG_END +
@@ -713,6 +886,11 @@ $('dlg').addEventListener('click', async function (e) {
       dlg('<h3>הדיווח נשלח. רפואה שלמה!</h3><div class="box yellow"><b>חובה לשלוח אישור מחלה למשרד:</b><br><a href="mailto:' + esc(r.cert) + '">' + esc(r.cert) + '</a></div><p class="small">שלחנו לך תזכורת גם במייל.</p><button class="btn small" data-act="close">הבנתי</button>');
     } else { closeDlg(); applyState(r); }
   }
+  if (a === 'onlyRole') {
+    $('dlg').querySelectorAll('.rEmp').forEach(function (c) { c.checked = adPeople.some(function (x) { return x[b.dataset.role] && x.email === c.value; }); });
+    $('rAll').checked = false;
+    return;
+  }
   if (a === 'sendRep') {
     const picked = Array.from($('dlg').querySelectorAll('.rEmp:checked')).map(function (x) { return x.value; });
     if (!picked.length) return dlgErr('יש לבחור לפחות עובד אחד.');
@@ -724,7 +902,7 @@ $('dlg').addEventListener('click', async function (e) {
   if (a === 'saveFix' || a === 'cancelFix') {
     if (a === 'saveFix' && !$('fTime').value) return dlgErr('יש לבחור שעה.');
     const data = form.id ? { op: a === 'cancelFix' ? 'cancel' : 'edit', id: form.id } : { op: 'add', email: person.email, date: $('fDate').value };
-    if (a === 'saveFix') { data.time = $('fTime').value; data.type = $('fType').value; }
+    if (a === 'saveFix') { data.time = $('fTime').value; data.type = $('fType').value; if ($('fNext')) data.next = $('fNext').checked && data.type === 'יציאה'; }
     const r = await sendForm('adminSave', data);
     if (r) { closeDlg(); renderPerson(r); }
   }
@@ -751,7 +929,7 @@ function statusTag(s) {
   if (s === 'בוטל') return '<span class="tag rej">בוטל</span>';
   return '';
 }
-function dayHtml(d, admin) {
+function dayHtml(d, admin, guard) {
   let c = '';
   if (d.free) c += '<div class="small">' + esc(d.free) + '</div>';
   if (d.hol) c += '<div><span class="tag hol">' + esc(d.hol) + '</span></div>';
@@ -766,7 +944,7 @@ function dayHtml(d, admin) {
   }
   d.items.forEach(function (i) {
     const dead = i.status === 'נדחה' || i.status === 'בוטל';
-    c += '<div class="it' + (dead ? ' rejected' : '') + '"><span class="t">' + esc(i.type) + ' ' + esc(i.time) + '</span>' +
+    c += '<div class="it' + (dead ? ' rejected' : '') + '"><span class="t">' + esc(i.type) + ' ' + tm(i) + '</span>' +
       (i.manual ? '<span class="tag manual">נרשם ידנית</span>' : '') + (i.kind ? '<span class="tag abs">' + esc(i.kind) + '</span>' : '') + (i.trip ? '<span class="tag trip">טיול</span>' : '') +
       statusTag(i.status) + (admin && !dead ? '<button class="edit" data-fix="' + esc(i.id) + '">תיקון</button>' : '') + '</div>' +
       (i.manual ? '<div class="small">הוזן ב-' + esc(i.stamp) + (i.reason ? ': ' + esc(i.reason) : '') + '</div>' : '') +
@@ -777,7 +955,7 @@ function dayHtml(d, admin) {
   if (d.noReport) c += '<div class="warn">אין דיווח</div>';
   if (admin && !d.future) c += '<button class="edit" data-add="' + d.date + '" style="margin-top:4px">הוספת דיווח</button>';
   return '<div class="day' + (d.today ? ' today' : '') + (d.workday || d.items.length || d.absence ? '' : ' off') + '"><div class="d"><b>' + (+d.date.substring(0, 2)) + '</b>' + esc(d.wd) + '</div><div class="c">' + c + '</div>' +
-    (d.min ? '<div class="h">' + fmtHM(d.min) + '</div>' : '') + '</div>';
+    (d.min && !guard ? '<div class="h">' + fmtHM(d.min) + '</div>' : '') + '</div>';
 }
 
 async function openMonth(m, message) {
@@ -787,8 +965,8 @@ async function openMonth(m, message) {
   const r = await api('month', { month: m });
   if (r.handled || curMonth !== m) return;
   if (!r.ok) { el.innerHTML = '<div class="msg err">' + esc(r.error) + '</div>'; return; }
-  el.innerHTML = (message ? '<div class="msg ok">' + esc(message) + '</div>' : '') + '<div class="card">' + monthNav(m) + '<div class="totals"><span>סה"כ שעות</span><span>' + fmtHM(r.total) + '</span></div><div class="totals"><span>ימי נוכחות</span><span>' + r.present + '</span></div></div>' +
-    '<button class="btn sec small" data-other="1">דיווח אחר או בקשת חופשה</button><div class="card">' + r.days.map(function (d) { return dayHtml(d, false); }).join('') + '</div>';
+  el.innerHTML = (message ? '<div class="msg ok">' + esc(message) + '</div>' : '') + '<div class="card">' + monthNav(m) + sumRows(r) + '<div class="totals"><span>ימי נוכחות</span><span>' + r.present + '</span></div></div>' +
+    '<button class="btn sec small" data-other="1">דיווח אחר או בקשת חופשה</button><div class="card">' + r.days.map(function (d) { return dayHtml(d, false, r.guard); }).join('') + '</div>';
 }
 $('month').addEventListener('click', function (e) {
   const b = e.target.closest('button');
@@ -824,7 +1002,7 @@ function renderAdmin(h) {
   let p = '';
   h.reports.forEach(function (g) {
     p += '<div class="card"><b>' + esc(g.name) + '</b> · ' + esc(g.date) + g.items.map(function (i) {
-      return '<div class="it" style="margin-top:6px"><span>' + esc(i.type) + ' ' + esc(i.time) + '</span>' + (i.manual ? '<span class="tag manual">נרשם ידנית</span>' : '') + (i.kind ? '<span class="tag abs">' + esc(i.kind) + '</span>' : '') + (i.trip ? '<span class="tag trip">טיול</span>' : '') + '</div>' +
+      return '<div class="it" style="margin-top:6px"><span>' + esc(i.type) + ' ' + tm(i) + '</span>' + (i.manual ? '<span class="tag manual">נרשם ידנית</span>' : '') + (i.kind ? '<span class="tag abs">' + esc(i.kind) + '</span>' : '') + (i.trip ? '<span class="tag trip">טיול</span>' : '') + '</div>' +
         '<div class="small">' + (i.manual ? 'הוזן ב-' + esc(i.stamp) + ': ' : '') + (i.reason !== i.kind ? esc(i.reason) : '') + (i.dist ? ' · ' + esc(i.dist) + " מ' מהמוסד" : '') + '</div>';
     }).join('') + decideBtns('report', g.items.map(function (i) { return i.id; })) + '</div>';
   });
@@ -838,7 +1016,7 @@ function renderAdmin(h) {
   const lab = { in: 'נוכח מ-', out: 'יצא ב-', abs: '', none: 'לא דיווח' };
   $('admin').innerHTML = '<div id="aMsg" class="msg" role="status" hidden></div><h2>ממתין לאישור' + (pendingCount ? ' <span class="badge">' + pendingCount + '</span>' : '') + '</h2>' + (p || '<div class="card">אין בקשות שממתינות.</div>') +
     (h.certs.length ? '<h2>חסר אישור מחלה</h2><div class="card">' + h.certs.map(function (c) { return '<div class="person"><span class="n">' + esc(c.name) + '<br><span class="small">' + esc(range(c)) + '</span></span><button class="edit" data-cert="' + esc(c.id) + '">האישור התקבל</button></div>'; }).join('') + '</div>' : '') +
-    '<h2>עכשיו (' + esc(h.time) + ')</h2><div class="card">' + (h.people.map(function (x) { return '<div class="person"><span class="dot ' + x.state + '"></span><span class="n">' + esc(x.name) + '</span><span class="small">' + lab[x.state] + esc(x.time) + (x.kind ? (x.time ? ' · ' : '') + esc(x.kind) : '') + (x.pending ? ' · ממתין' : '') + '</span></div>'; }).join('') || 'אין עובדים פעילים.') + '</div>' +
+    '<h2>עכשיו (' + esc(h.time) + ')</h2><div class="card">' + (h.people.map(function (x) { return '<div class="person"><span class="dot ' + x.state + '"></span><span class="n">' + esc(x.name) + roleTag(x) + '</span><span class="small">' + lab[x.state] + esc(x.time) + (x.kind ? (x.time ? ' · ' : '') + esc(x.kind) : '') + (x.pending ? ' · ממתין' : '') + '</span></div>'; }).join('') || 'אין עובדים פעילים.') + '</div>' +
     '<h2>שעות חודשיות</h2><div class="card" id="aMonth"></div><div class="center"><button class="link logout">התנתקות</button></div>';
   if (h.message) setMsg($('aMsg'), h.message, 'ok');
   loadAdminMonth();
@@ -856,7 +1034,7 @@ async function loadAdminMonth() {
     if (x.noReport) n.push(x.noReport + ' בלי דיווח');
     if (x.missing) n.push(x.missing + ' עם חסר');
     if (x.pending) n.push(x.pending + ' ממתינים');
-    return '<button class="person" data-person="' + esc(x.email) + '"><span class="n"><b>' + esc(x.name) + '</b><br><span class="small">' + n.join(' · ') + '</span></span><b>' + fmtHM(x.total) + '</b></button>';
+    return '<button class="person" data-person="' + esc(x.email) + '"><span class="n"><b>' + esc(x.name) + '</b>' + roleTag(x) + '<br><span class="small">' + n.join(' · ') + '</span></span><b>' + (x.guard ? (x.shifts.reg + x.shifts.fri + x.shifts.sat) + ' משמרות' : fmtHM(x.total)) + '</b></button>';
   }).join('') + '<button class="btn small" data-rep="">הפקת דוח</button>' : '<div class="msg err">' + esc(r.error) + '</div>');
 }
 async function openPerson(email, m) {
@@ -869,7 +1047,7 @@ async function openPerson(email, m) {
 function renderPerson(r) {
   person = r;
   $('admin').innerHTML = '<button class="link" data-back="1">← חזרה לניהול</button><div id="aMsg" class="msg" role="status" hidden></div><div class="card"><div class="hello">' + esc(r.name) + '</div>' + monthNav(r.month) +
-    '<div class="totals"><span>סה"כ שעות</span><span>' + fmtHM(r.total) + '</span></div></div><div class="card">' + r.days.map(function (d) { return dayHtml(d, true); }).join('') + '</div>' +
+    sumRows(r) + '</div><div class="card">' + r.days.map(function (d) { return dayHtml(d, true, r.guard); }).join('') + '</div>' +
     '<button class="btn small" data-rep="' + esc(r.email) + '">הפקת דוח לעובד הזה</button>';
   if (r.message) setMsg($('aMsg'), r.message, 'ok');
 }
@@ -878,7 +1056,8 @@ function reportForm(email) {
   form = { month: m };
   dlg('<h3>הפקת דוח – ' + MONTHS[+m.substring(0, 2) - 1] + ' ' + m.substring(3) + '</h3>' +
     '<fieldset class="pick"><legend>על מי הדוח?</legend><label><input type="checkbox" id="rAll"' + (email ? '' : ' checked') + '> <b>כל העובדים</b></label>' +
-    adPeople.map(function (x) { return '<label><input type="checkbox" class="rEmp" value="' + esc(x.email) + '"' + (!email || x.email === email ? ' checked' : '') + '> ' + esc(x.name) + '</label>'; }).join('') + '</fieldset>' +
+    adPeople.map(function (x) { return '<label><input type="checkbox" class="rEmp" value="' + esc(x.email) + '"' + (!email || x.email === email ? ' checked' : '') + '> ' + esc(x.name) + roleTag(x) + '</label>'; }).join('') +
+    [['guard', 'לסמן רק את השומרים'], ['clean', 'לסמן רק את עובדי הניקיון']].map(function (g) { return adPeople.some(function (x) { return x[g[0]]; }) ? '<button type="button" class="edit" data-act="onlyRole" data-role="' + g[0] + '">' + g[1] + '</button> ' : ''; }).join('') + '</fieldset>' +
     '<fieldset class="pick"><legend>למי לשלוח?</legend><label><input type="radio" name="rTo" value="me" checked> רק אליי</label><label><input type="radio" name="rTo" value="all"> לכל המנהלים</label>' +
     '<label><input type="checkbox" id="rAlso"> גם לעובדים שנבחרו, כל אחד את הדוח שלו</label></fieldset>' +
     DLG_END + '<button class="btn small" data-act="sendRep">שליחה במייל</button>' + DLG_CLOSE);
@@ -893,6 +1072,7 @@ function fixForm(item, date) {
   form = { id: item ? item.id : null };
   dlg('<h3>' + (item ? 'תיקון דיווח' : 'הוספת דיווח') + '</h3><p>' + esc(person.name) + ' · ' + esc(date) + '</p>' + (item ? '<p class="small">במקור: ' + esc(item.orig || item.type + ' ' + item.time) + '</p>' : '') +
     '<input type="hidden" id="fDate" value="' + iso(date) + '"><div class="row"><div><label for="fTime">שעה</label><input type="time" id="fTime" value="' + (item ? esc(item.time) : '') + '"></div><div><label for="fType">סוג</label>' + typeSelect(item ? item.type : 'כניסה') + '</div></div>' +
+    (!item && person.free ? '<label style="display:flex;align-items:center;gap:10px"><input type="checkbox" id="fNext" style="width:22px;height:22px"> היציאה הייתה למחרת, אחרי חצות</label>' : '') +
     (item ? '<p class="small">שמירה מאשרת את הדיווח. הדיווח המקורי נשמר לידו.</p>' : '') + DLG_END +
     '<button class="btn small" data-act="saveFix">שמירה</button>' + (item ? '<button class="btn small no" data-act="cancelFix">מחיקת הדיווח מהחישוב</button>' : '') + DLG_CLOSE);
 }
@@ -930,6 +1110,7 @@ $('admin').addEventListener('click', async function (e) {
 });
 
 // ---------- אתחול ----------
+startLang();
 if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('sw.js').catch(function () {});
   navigator.serviceWorker.addEventListener('message', function (e) {
