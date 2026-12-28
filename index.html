@@ -100,6 +100,8 @@ dialog{border:0;border-radius:16px;padding:18px;width:min(440px,calc(100vw - 24p
 dialog::backdrop{background:rgba(15,25,45,.5)}
 dialog h3{margin:0 0 8px;color:var(--p)}
 dialog label{display:block;margin-top:12px;font-size:16px;color:#5b6b7e}
+#join label{display:block;color:#5b6b7e;font-size:16px}
+input[type=email],dialog input[type=text]{width:100%;font:inherit;font-size:18px;padding:11px;border:1px solid #b8c2cf;border-radius:10px;min-height:50px}
 input[type=date],input[type=time],select{width:100%;font:inherit;font-size:18px;padding:11px;border:1px solid #b8c2cf;border-radius:10px;background:#fff;color:inherit;min-height:50px}
 .pick{border:1px solid #d5dce6;border-radius:12px;margin:12px 0 0;padding:6px 12px 8px}.pick legend{color:var(--p);font-weight:bold;padding:0 6px}
 dialog .pick label{display:flex;align-items:center;gap:10px;margin:0;min-height:44px;font-size:18px;color:inherit}.pick input{width:22px;height:22px;flex:none}
@@ -127,6 +129,26 @@ dialog .pick label{display:flex;align-items:center;gap:10px;margin:0;min-height:
       <div id="gbtn" style="display:flex;justify-content:center;min-height:44px"></div>
     </div>
     <div id="loginMsg" class="msg" hidden></div>
+  </section>
+
+  <!-- מחובר, אבל עוד לא רשום אצל המנהל -->
+  <section id="join" hidden>
+    <div class="card">
+      <div class="hello center">בקשת הצטרפות</div>
+      <p class="center small" id="joinMail" dir="ltr"></p>
+      <div id="joinForm">
+        <p>החשבון הזה עוד לא רשום באפליקציה. כתבו שם מלא ושלחו בקשה, והמנהל יאשר.</p>
+        <label for="joinName">שם מלא</label>
+        <input type="text" id="joinName" maxlength="60" autocomplete="name">
+        <button id="joinSend" class="btn">שליחת בקשה</button>
+      </div>
+      <div id="joinWait" hidden>
+        <p class="center"><b>הבקשה נשלחה ומחכה לאישור המנהל.</b></p>
+        <button id="joinCheck" class="btn">בדיקה אם אושרתי</button>
+      </div>
+      <div id="joinMsg" class="msg" role="status" hidden></div>
+      <div class="center"><button class="link logout">כניסה עם חשבון אחר</button></div>
+    </div>
   </section>
 
   <!-- מסך 2: מחובר -->
@@ -207,7 +229,7 @@ function esc(s) {
 }
 function fmtHM(m) { m = Math.round(m); return Math.floor(m / 60) + ':' + String(m % 60).padStart(2, '0'); }
 function show(id) {
-  ['loading', 'login', 'main', 'month', 'team', 'admin'].forEach(function (x) { $(x).hidden = (x !== id); });
+  ['loading', 'login', 'join', 'main', 'month', 'team', 'admin'].forEach(function (x) { $(x).hidden = (x !== id); });
   const nav = !!state && id !== 'login' && id !== 'loading';
   $('nav').hidden = !nav;
   document.body.classList.toggle('nav', nav);
@@ -290,6 +312,7 @@ async function loadStatus(first) {
   if (first) show('loading');
   const r = await api('status');
   if (r.handled) return;
+  if (!r.ok && r.join) return showJoin(r);
   if (!r.ok) {
     if (first) backToLogin(r.error);
     else setMsg($('msg'), r.error, 'err');
@@ -305,6 +328,34 @@ async function loadStatus(first) {
   startWatch();
   if (first) handleGo();
   if (!flashHandled && /[?&]flash=1/.test(location.search)) { flashHandled = true; flashMain(); }
+}
+
+// ---------- בקשת הצטרפות ----------
+function showJoin(r) {
+  state = null;
+  show('join');
+  if (r.email) $('joinMail').textContent = r.email;
+  $('joinForm').hidden = !!r.waiting;
+  $('joinWait').hidden = !r.waiting;
+}
+async function joinSend() {
+  const name = $('joinName').value.trim();
+  if (name.length < 2) return setMsg($('joinMsg'), 'יש לכתוב שם מלא.', 'err');
+  $('joinSend').disabled = true;
+  const r = await api('join', { name: name });
+  $('joinSend').disabled = false;
+  if (r.handled) return;
+  setMsg($('joinMsg'), r.ok ? '' : r.error, 'err');
+  if (r.ok) showJoin(r); else if (!r.waiting && !r.error) loadStatus(true);
+}
+async function joinCheck() {
+  $('joinCheck').disabled = true;
+  const r = await api('status');
+  $('joinCheck').disabled = false;
+  if (r.handled) return;
+  if (r.ok) { setMsg($('joinMsg'), ''); return loadStatus(true); }
+  if (r.join) { showJoin(r); setMsg($('joinMsg'), r.waiting ? 'הבקשה עוד מחכה לאישור.' : 'הבקשה לא אושרה. אפשר לפנות למנהל.', 'info'); }
+  else setMsg($('joinMsg'), r.error, 'err');
 }
 
 // ---------- תצוגה ----------
@@ -597,9 +648,10 @@ function sumRows(r) {
   return r.guard ? '<div class="totals"><span>משמרות</span><span>' + shiftTxt(r.shifts) + '</span></div>'
     : '<div class="totals"><span>סה"כ שעות</span><span>' + fmtHM(r.total) + '</span></div>';
 }
+function mailTxt(m) { return m.indexOf('@') > 0 ? m : 'בלי מייל, האחראי מדווח'; }
 function roleTag(x) { return x.guard ? ' <span class="tag abs">שומר</span>' : x.clean ? ' <span class="tag abs">ניקיון</span>' : ''; }
 // ---------- הצוות שלי (אחראי, צפייה בלבד) ----------
-let teamMonth = '', teamEmail = '';
+let teamMonth = '', teamEmail = '', teamInfo = null, teamP = null;
 async function openTeam(m) {
   teamMonth = m; teamEmail = '';
   const el = $('team');
@@ -607,28 +659,65 @@ async function openTeam(m) {
   const r = await api('team', { month: m });
   if (r.handled || teamMonth !== m || teamEmail) return;
   if (!r.ok) { el.innerHTML = '<div class="msg err">' + esc(r.error) + '</div>'; return; }
+  renderTeam(r);
+}
+function renderTeam(r) {
+  const el = $('team'), m = r.month;
+  teamMonth = m; teamEmail = ''; teamInfo = r;
+  if (state) { state.miss101 = r.miss101.length; renderNav(); }
   const lab = { in: 'נמצא מ-', out: 'יצא ב-', abs: 'היעדרות', none: 'לא דיווח' };
-  el.innerHTML = '<h2>עכשיו (' + esc(r.time) + ')</h2><div class="card">' + r.people.map(function (x) {
+  el.innerHTML = '<div id="tMsg" class="msg" role="status" hidden></div>' +
+    (r.miss101.length ? '<div class="box orange"><b>לוודא טופס 101 לשנת ' + r.year + '</b><div class="small">הטופס לא ממולא כאן, זו רק תזכורת. ממלאים אותו בתחילת העבודה, ושוב בתחילת כל שנה.</div>' + r.miss101.map(function (x) {
+      return '<div class="person"><span class="n"><b>' + esc(x.name) + '</b><br><span class="small">' + esc(x.job || 'לא נרשם תפקיד') + '</span>' + (x.start ? '<br><span class="small">מתחיל/ה ב-' + esc(x.start) + '</span>' : '') + '</span><button class="edit" data-f101="' + esc(x.email) + '">הטופס התקבל</button></div>';
+    }).join('') + '</div>' : '') +
+    (r.lead ? '<button class="btn small" data-newemp="1">הוספת עובד/ת חדש/ה</button>' : '') +
+    (r.waiting.length ? '<div class="box grey"><b>מחכים לאישור המנהל</b>' + r.waiting.map(function (x) { return '<div>' + esc(x.name) + ' · ' + esc(x.job) + '</div>'; }).join('') + '</div>' : '') +
+    '<h2>עכשיו (' + esc(r.time) + ')</h2><div class="card">' + (r.people.length ? '' : 'אין עדיין עובדים בצוות.') + r.people.map(function (x) {
     return '<div class="person"><span class="dot ' + x.state + '"></span><span class="n">' + esc(x.name) + '</span><span class="small">' + lab[x.state] + esc(x.time) + (x.pending ? ' · ממתין' : '') + '</span></div>';
   }).join('') + '</div><button class="btn sec small" data-refresh="1">רענון</button><h2>הדיווחים של הצוות</h2><div class="card">' + monthNav(m) + '<p class="small">לחיצה על שם פותחת את כל הדיווחים בחודש.</p>' +
     r.list.map(function (x) {
-      return '<button class="person" data-person="' + esc(x.email) + '"><span class="n"><b>' + esc(x.name) + '</b><br><span class="small">' + x.present + ' ימי נוכחות' + (x.missing ? ' · ' + x.missing + ' עם חסר' : '') + '</span></span><b>' + (x.guard ? shiftTxt(x.shifts) : fmtHM(x.total)) + '</b></button>';
+      return '<button class="person" data-person="' + esc(x.email) + '"><span class="n"><b>' + esc(x.name) + '</b><br>' + (x.job ? '<span class="small">' + esc(x.job) + '</span><br>' : '') + '<span class="small">' + x.present + ' ימי נוכחות' + (x.missing ? ' · ' + x.missing + ' עם חסר' : '') + '</span></span><b>' + (x.guard ? shiftTxt(x.shifts) : fmtHM(x.total)) + '</b></button>';
     }).join('') + '</div>';
+  if (r.message) setMsg($('tMsg'), r.message, 'ok');
 }
 async function openTeamPerson(email, m) {
   teamEmail = email;
   const r = await api('teamPerson', { email: email, month: m });
   if (r.handled || teamEmail !== email) return;
   if (!r.ok) { $('team').insertAdjacentHTML('afterbegin', '<div class="msg err">' + esc(r.error) + '</div>'); return; }
-  teamMonth = r.month;
-  $('team').innerHTML = '<button class="link" data-back="1">חזרה לצוות</button><div class="card"><div class="hello">' + esc(r.name) + '</div>' + monthNav(r.month) + sumRows(r) + '</div><div class="card">' +
+  renderTeamPerson(r);
+}
+function renderTeamPerson(r) {
+  teamP = r; teamMonth = r.month;
+  $('team').innerHTML = '<button class="link" data-back="1">חזרה לצוות</button><div id="tMsg" class="msg" role="status" hidden></div><div class="card"><div class="hello">' + esc(r.name) + '</div>' + (r.job ? '<div class="small">' + esc(r.job) + '</div>' : '') + monthNav(r.month) + sumRows(r) + '</div>' +
+    (r.lead ? '<button class="btn small" data-trep="1">דיווח שעות</button>' : '') + '<div class="card">' +
     r.days.map(function (d) { return dayHtml(d, false, r.guard); }).join('') + '</div>';
+  if (r.message) setMsg($('tMsg'), r.message, 'ok');
   window.scrollTo(0, 0);
 }
-$('team').addEventListener('click', function (e) {
+function newEmpForm() {
+  form = {};
+  dlg('<h3>הוספת עובד/ת חדש/ה</h3><p class="small">המנהל יאשר, ואז אפשר יהיה לדווח שעות.</p><label for="nName">שם מלא</label><input type="text" id="nName" maxlength="60">' +
+    '<label for="nJob">תפקיד: מה עושה ואיפה</label><input type="text" id="nJob" maxlength="120" placeholder="למשל: סייעת בכיתה א\'"><label for="nStart">תאריך התחלה</label><input type="date" id="nStart" value="' + iso(state.date) + '">' +
+    '<label for="nMail">מייל של חשבון גוגל (לא חובה)</label><input type="email" id="nMail" dir="ltr"><p class="small">בלי מייל, השעות מדווחות מכאן.</p>' + DLG_END + '<button class="btn small" data-act="sendNew">שליחה לאישור המנהל</button>' + DLG_CLOSE);
+}
+function teamRepForm() {
+  form = { email: teamP.email };
+  dlg('<h3>דיווח שעות</h3><p>' + esc(teamP.name) + '</p><label for="tDate">תאריך</label><input type="date" id="tDate" value="' + iso(teamP.today) + '" min="' + shiftIso(teamP.today, -teamP.manualDays) + '" max="' + iso(teamP.today) + '">' +
+    '<div class="row"><div><label for="tFrom">כניסה</label><input type="time" id="tFrom"></div><div><label for="tTo">יציאה</label><input type="time" id="tTo"></div></div><label for="tNote">הערה (לא חובה)</label><input type="text" id="tNote" maxlength="200">' +
+    '<p class="small">השעות ייספרו אחרי אישור המנהל.</p>' + DLG_END + '<button class="btn small" data-act="sendTeamRep">שליחה לאישור המנהל</button>' + DLG_CLOSE);
+}
+$('team').addEventListener('click', async function (e) {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.back || b.dataset.refresh) return openTeam(teamMonth);
+  if (b.dataset.newemp) return newEmpForm();
+  if (b.dataset.trep) return teamRepForm();
+  if (b.dataset.f101) {
+    const x = teamInfo.miss101.filter(function (y) { return y.email === b.dataset.f101; })[0];
+    form = { email: x.email };
+    return dlg('<h3>טופס 101 התקבל?</h3><p>' + esc(x.name) + '</p><p class="small">רק אחרי שהטופס מלא, חתום, ונמסר למשרד.</p>' + DLG_END + '<button class="btn small ok" data-act="send101">כן, התקבל</button>' + DLG_CLOSE);
+  }
   if (b.dataset.person) return openTeamPerson(b.dataset.person, teamMonth);
   if (b.dataset.m) { const m = addMonth(teamMonth, +b.dataset.m); return teamEmail ? openTeamPerson(teamEmail, m) : openTeam(m); }
 });
@@ -670,6 +759,13 @@ const EN = {
   'אי אפשר לדווח על זמן שעוד לא הגיע.': 'You cannot report a time that has not come yet.', 'כבר קיים דיווח כזה באותה שעה.': 'There is already a report like this at that time.', 'תאריך הסיום מוקדם מתאריך ההתחלה.': 'The end date is before the start date.',
   'אפשר לבקש עד 60 ימים בבקשה אחת.': 'You can request up to 60 days at a time.', 'התאריך רחוק מדי. פנו למנהל.': 'The date is too far away. Please contact the manager.', 'יש לכתוב את הסיבה.': 'Please write the reason.', 'כבר קיימת היעדרות בתאריכים האלה.': 'There is already an absence on these dates.',
   'המערכת עוד לא הוגדרה (חסר מיקום המוסד). פנו למנהל.': 'The system is not set up yet. Please contact the manager.', 'לא נמצאה חריגה היום.': 'No overtime was found today.', 'סוג הדיווח אינו מוכר.': 'Unknown report type.',
+  'בקשת הצטרפות': 'Request to join', 'החשבון הזה עוד לא רשום באפליקציה. כתבו שם מלא ושלחו בקשה, והמנהל יאשר.': 'This account is not registered in the app yet. Write your full name and send a request. The manager will approve it.', 'שם מלא': 'Full name',
+  'הבקשה נשלחה ומחכה לאישור המנהל.': "Your request was sent. It is waiting for the manager's approval.", 'בדיקה אם אושרתי': 'Check if I was approved', 'כניסה עם חשבון אחר': 'Sign in with another account', 'יש לכתוב שם מלא.': 'Please write your full name.',
+  'הבקשה עוד מחכה לאישור.': 'Your request is still waiting for approval.', 'הבקשה לא אושרה. אפשר לפנות למנהל.': 'Your request was not approved. You can contact the manager.', 'אי אפשר לשלוח בקשה נוספת. פנו למנהל.': 'You cannot send another request. Please contact the manager.',
+  'הוספת עובד/ת חדש/ה': 'Add a new worker', 'הטופס התקבל': 'Form received', 'הטופס לא ממולא כאן, זו רק תזכורת. ממלאים אותו בתחילת העבודה, ושוב בתחילת כל שנה.': 'The form is not filled in here, this is only a reminder. It is filled in when work starts, and again at the start of each year.', 'לא נרשם תפקיד': 'No job written', 'מחכים לאישור המנהל': "Waiting for the manager's approval", 'אין עדיין עובדים בצוות.': 'No workers in your team yet.',
+  'דיווח שעות': 'Report hours', 'המנהל יאשר, ואז אפשר יהיה לדווח שעות.': 'The manager will approve, and then you can report hours.', 'תפקיד: מה עושה ואיפה': 'Job: what they do and where', "למשל: סייעת בכיתה א'": 'For example: assistant in first grade', 'תאריך התחלה': 'Start date', 'מייל של חשבון גוגל (לא חובה)': 'Google account email (optional)', 'בלי מייל, השעות מדווחות מכאן.': 'Without an email, you report the hours here.',
+  'השעות ייספרו אחרי אישור המנהל.': 'The hours count after the manager approves them.', 'טופס 101 התקבל?': 'Was Form 101 received?', 'רק אחרי שהטופס מלא, חתום, ונמסר למשרד.': 'Only after the form is filled in, signed and given to the office.', 'כן, התקבל': 'Yes, received', 'יש לכתוב לאיזה תפקיד.': 'Please write the job.', 'יש לבחור תאריך התחלה.': 'Please choose a start date.', 'כתובת המייל אינה תקינה.': 'The email address is not valid.',
+  'שעת היציאה צריכה להיות אחרי הכניסה.': 'Exit must be after entry.', 'המייל הזה כבר רשום אצל עובד אחר.': 'This email is already registered to another worker.', 'כבר יש בקשה פתוחה למייל הזה.': 'There is already an open request for this email.',
   'רענון': 'Refresh', 'הדיווחים של הצוות': "Team's reports", 'לחיצה על שם פותחת את כל הדיווחים בחודש.': 'Tap a name to see all reports of the month.', 'חזרה לצוות': 'Back to team', 'לא דיווח': 'No report yet', 'אין עובדים שרשומים תחתיך.': 'No employees are listed under you.',
   'ראשון': 'Sunday', 'שני': 'Monday', 'שלישי': 'Tuesday', 'רביעי': 'Wednesday', 'חמישי': 'Thursday', 'שישי': 'Friday', 'שבת': 'Saturday', 'מוצאי שבת': 'Saturday night', 'יום חופשי': 'Day off'
 };
@@ -692,7 +788,7 @@ const EN_RULES = [
   [/^הוזן ב-([\d.: ]+)(: .*)?$/, function (m, d, x) { return 'Entered on ' + d + (x || ''); }], [/^במקור: (כניסה|יציאה) (.*)$/, function (m, t, h) { return 'Originally: ' + EN[t] + ' ' + h; }],
   [/^(ינואר|פברואר|מרץ|אפריל|מאי|יוני|יולי|אוגוסט|ספטמבר|אוקטובר|נובמבר|דצמבר) (\d{4})$/, function (m, n, y) { return ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'][MONTHS.indexOf(n)] + ' ' + y; }],
   [/^(\d+) \((?:(\d+) בשישי)?(?:, )?(?:(\d+) בשבת)?\)$/, function (m, n, f, s) { return n + ' (' + [f ? f + ' on Friday' : '', s ? s + ' on Saturday' : ''].filter(Boolean).join(', ') + ')'; }],
-  [/^עכשיו \((.*)\)$/, 'Now ($1)'], [/^נמצא מ-(\d\d:\d\d)( אתמול)?( · ממתין)?$/, function (m, h, y, p) { return 'Here since ' + h + (y ? ' yesterday' : '') + (p ? ' · pending' : ''); }],
+  [/^עכשיו \((.*)\)$/, 'Now ($1)'], [/^לוודא טופס 101 לשנת (.*)$/, 'Check Form 101 for $1'], [/^מתחיל\/ה ב-(.*)$/, 'Starts on $1'], [/^סומן: טופס 101 של (.*) התקבל$/, 'Marked: Form 101 of $1 was received'], [/^נמצא מ-(\d\d:\d\d)( אתמול)?( · ממתין)?$/, function (m, h, y, p) { return 'Here since ' + h + (y ? ' yesterday' : '') + (p ? ' · pending' : ''); }],
   [/^יצא ב-(\d\d:\d\d)( · ממתין)?$/, function (m, h, p) { return 'Left at ' + h + (p ? ' · pending' : ''); }], [/^(\d+) ימי נוכחות(?: · (\d+) עם חסר)?$/, function (m, n, x) { return n + ' days worked' + (x ? ' · ' + x + ' incomplete' : ''); }],
   [/^(\d\d\.\d\d\.\d{4}) – קשה לקחת חופש: (.*)$/, '$1 – Hard to take time off: $2'], [/^(\d\d\.\d\d\.\d{4}) – טיול: (.*)$/, '$1 – Trip: $2']
 ];
@@ -755,7 +851,7 @@ function renderNav() {
   if (state.manager) tabs.push(['admin', 'ניהול']);
   $('nav').innerHTML = tabs.map(function (t) {
     return '<button data-tab="' + t[0] + '"' + (view === t[0] ? ' class="on" aria-current="page"' : '') + '>' + t[1] +
-      (t[0] === 'admin' && pendingCount ? ' <span class="badge">' + pendingCount + '</span>' : '') + '</button>';
+      (t[0] === 'admin' && pendingCount ? ' <span class="badge">' + pendingCount + '</span>' : t[0] === 'team' && state.miss101 ? ' <span class="badge">' + state.miss101 + '</span>' : '') + '</button>';
   }).join('');
 }
 $('nav').addEventListener('click', function (e) {
@@ -899,6 +995,45 @@ $('dlg').addEventListener('click', async function (e) {
     const r = await sendForm('adminSend', data);
     if (r) { closeDlg(); setMsg($('aMsg'), r.message, 'ok'); $('aMsg').scrollIntoView({ block: 'center' }); }
   }
+  if (a === 'sendNew') {
+    const d = { name: $('nName').value.trim(), job: $('nJob').value.trim(), start: $('nStart').value, email: $('nMail').value.trim() };
+    if (d.name.length < 2) return dlgErr('יש לכתוב שם מלא.');
+    if (d.job.length < 2) return dlgErr('יש לכתוב לאיזה תפקיד.');
+    const r = await sendForm('teamAdd', d);
+    if (r) { closeDlg(); await openTeam(teamMonth); setMsg($('tMsg'), r.message, 'ok'); }
+    return;
+  }
+  if (a === 'sendTeamRep') {
+    if (!$('tDate').value || (!$('tFrom').value && !$('tTo').value)) return dlgErr('יש לבחור תאריך ושעה.');
+    const r = await sendForm('teamReport', { email: form.email, date: $('tDate').value, from: $('tFrom').value, to: $('tTo').value, note: $('tNote').value.trim() });
+    if (r) { closeDlg(); renderTeamPerson(r); }
+    return;
+  }
+  if (a === 'send101') {
+    const r = await sendForm('team101', { email: form.email, month: teamMonth });
+    if (r) { closeDlg(); renderTeam(r); }
+    return;
+  }
+  if (a === 'saveEmp' || a === 'linkEmp' || a === 'rejectEmp') {
+    let data = { op: 'reject', joinId: form.joinId };
+    if (a === 'linkEmp') {
+      if (!$('eLink').value) return dlgErr('יש לבחור עובד.');
+      data = { op: 'link', joinId: form.joinId, email: $('eLink').value };
+    }
+    if (a === 'saveEmp') {
+      data = { op: 'save', isNew: form.isNew, joinId: form.joinId, email: $('eMail') ? $('eMail').value.trim() : form.email, name: $('eName').value.trim(), role: $('eRole').value, lang: $('eLang').value, sup: $('eSup').value,
+        alts: $('eAlts').value, max: $('eMax').value.trim(), morning: $('eMorning').value, active: $('eActive').checked, lead: $('eLead').checked, f101: $('e101').checked, job: $('eJob').value.trim(), start: $('eStart').value, welcome: !!$('eWelcome') && $('eWelcome').checked };
+      if (data.name.length < 2) return dlgErr('יש לכתוב שם מלא.');
+    }
+    const r = await sendForm('adminEmp', data);
+    if (r) { closeDlg(); renderStaff(r); window.scrollTo(0, 0); refreshBadge(); }
+    return;
+  }
+  if (a === 'shareLink') { try { await navigator.share({ url: $('sText').value }); } catch (err) {} return; }
+  if (a === 'copyLink') {
+    try { await navigator.clipboard.writeText($('sText').value); } catch (err) { $('sText').select(); document.execCommand('copy'); }
+    return setMsg($('dErr'), 'הקישור הועתק', 'ok');
+  }
   if (a === 'saveFix' || a === 'cancelFix') {
     if (a === 'saveFix' && !$('fTime').value) return dlgErr('יש לבחור שעה.');
     const data = form.id ? { op: a === 'cancelFix' ? 'cancel' : 'edit', id: form.id } : { op: 'add', email: person.email, date: $('fDate').value };
@@ -977,7 +1112,7 @@ $('month').addEventListener('click', function (e) {
 });
 
 // ---------- מסך ניהול ----------
-function countPending(h) { return h.reports.length + h.absences.length + h.overtime.length; }
+function countPending(h) { return h.joins.length + h.reports.length + h.absences.length + h.overtime.length; }
 async function refreshBadge() {
   const h = await api('adminHome');
   if (h.ok && state) { pendingCount = countPending(h); renderNav(); }
@@ -999,7 +1134,7 @@ function decideBtns(kind, ids) {
 function renderAdmin(h) {
   pendingCount = countPending(h);
   renderNav();
-  let p = '';
+  let p = joinCards(h.joins);
   h.reports.forEach(function (g) {
     p += '<div class="card"><b>' + esc(g.name) + '</b> · ' + esc(g.date) + g.items.map(function (i) {
       return '<div class="it" style="margin-top:6px"><span>' + esc(i.type) + ' ' + tm(i) + '</span>' + (i.manual ? '<span class="tag manual">נרשם ידנית</span>' : '') + (i.kind ? '<span class="tag abs">' + esc(i.kind) + '</span>' : '') + (i.trip ? '<span class="tag trip">טיול</span>' : '') + '</div>' +
@@ -1017,10 +1152,72 @@ function renderAdmin(h) {
   $('admin').innerHTML = '<div id="aMsg" class="msg" role="status" hidden></div><h2>ממתין לאישור' + (pendingCount ? ' <span class="badge">' + pendingCount + '</span>' : '') + '</h2>' + (p || '<div class="card">אין בקשות שממתינות.</div>') +
     (h.certs.length ? '<h2>חסר אישור מחלה</h2><div class="card">' + h.certs.map(function (c) { return '<div class="person"><span class="n">' + esc(c.name) + '<br><span class="small">' + esc(range(c)) + '</span></span><button class="edit" data-cert="' + esc(c.id) + '">האישור התקבל</button></div>'; }).join('') + '</div>' : '') +
     '<h2>עכשיו (' + esc(h.time) + ')</h2><div class="card">' + (h.people.map(function (x) { return '<div class="person"><span class="dot ' + x.state + '"></span><span class="n">' + esc(x.name) + roleTag(x) + '</span><span class="small">' + lab[x.state] + esc(x.time) + (x.kind ? (x.time ? ' · ' : '') + esc(x.kind) : '') + (x.pending ? ' · ממתין' : '') + '</span></div>'; }).join('') || 'אין עובדים פעילים.') + '</div>' +
-    '<h2>שעות חודשיות</h2><div class="card" id="aMonth"></div><div class="center"><button class="link logout">התנתקות</button></div>';
+    '<button class="btn sec small" data-staff="1">עובדים: הוספה ועריכה</button><h2>שעות חודשיות</h2><div class="card" id="aMonth"></div><div class="center"><button class="link logout">התנתקות</button></div>';
   if (h.message) setMsg($('aMsg'), h.message, 'ok');
   loadAdminMonth();
 }
+// ---------- עובדים ----------
+let staff = [], joins = [];
+function joinCards(list) {
+  joins = list;
+  return list.map(function (j) {
+    return '<div class="card"><b>' + esc(j.name) + '</b> <span class="tag abs">' + (j.sup ? 'חדש/ה בצוות' : 'מבקש להצטרף') + '</span><div class="small" dir="ltr" style="text-align:right">' + esc(mailTxt(j.email)) + '</div>' + (j.job ? '<div>תפקיד: ' + esc(j.job) + '</div>' : '') + (j.start ? '<div class="small">התחלה: ' + esc(j.start) + '</div>' : '') + '<div class="row"><button class="btn small ok" data-join="add" data-id="' + j.id + '">אישור והוספה</button>' +
+      '<button class="btn small no" data-join="no" data-id="' + j.id + '">דחייה</button></div><button class="link" data-join="link" data-id="' + j.id + '">זה חשבון נוסף של עובד קיים</button></div>';
+  }).join('');
+}
+async function openStaff(msg) {
+  const r = await api('adminStaff');
+  if (r.handled) return;
+  if (!r.ok) return setMsg($('aMsg'), r.error, 'err');
+  r.message = msg; renderStaff(r); window.scrollTo(0, 0);
+}
+function renderStaff(r) {
+  staff = r.staff; person = null;
+  const row = function (e) {
+    const s = staff.filter(function (x) { return x.email === e.sup; })[0];
+    return '<button class="person" data-emp="' + esc(e.email) + '"><span class="n"><b>' + esc(e.name) + '</b>' + roleTag(e) + (e.lang === 'en' ? ' <span class="tag abs">English</span>' : '') + '<br><span class="small">' + (e.job ? esc(e.job) + '<br>' : '') + esc(mailTxt(e.email)) + (s ? '<br>אחראי: ' + esc(s.name) : '') + '</span></span><span class="small">עריכה</span></button>';
+  };
+  const on = staff.filter(function (e) { return e.active; }), off = staff.filter(function (e) { return !e.active; });
+  $('admin').innerHTML = '<button class="link" data-back="1">← חזרה לניהול</button><div id="aMsg" class="msg" role="status" hidden></div>' + joinCards(r.joins) +
+    '<button class="btn small" data-emp="">הוספת עובד</button><button class="btn sec small" data-share="1">שליחת קישור להצטרפות</button>' +
+    '<h2>עובדים פעילים (' + on.length + ')</h2><div class="card">' + (on.map(row).join('') || 'אין עובדים פעילים.') + '</div>' +
+    (off.length ? '<h2>לא פעילים (' + off.length + ')</h2><div class="card">' + off.map(row).join('') + '</div>' : '');
+  if (r.message) setMsg($('aMsg'), r.message, 'ok');
+}
+function opts(list, cur) { return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === cur ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
+function empForm(e, join) {
+  const isNew = !e || !!join;
+  e = e || { email: join ? join.email : '', name: join ? join.name : '', active: true, max: '', morning: '', role: 'רגיל', sup: join ? join.sup : '', job: join ? join.job : '', start: join ? join.start : '', lang: 'he', alts: [] };
+  form = { isNew: isNew, email: e.email, joinId: join ? join.id : null };
+  const sups = [['', 'ללא']].concat(staff.filter(function (x) { return x.email !== e.email && (x.active || x.email === e.sup); }).map(function (x) { return [x.email, x.name]; }));
+  dlg('<h3>' + (isNew ? 'הוספת עובד' : 'עריכת עובד') + '</h3>' +
+    '<label for="eName">שם מלא</label><input type="text" id="eName" maxlength="60" value="' + esc(e.name) + '">' +
+    (isNew && !join ? '<label for="eMail">מייל של חשבון גוגל (ריק = בלי מייל, האחראי מדווח)</label><input type="email" id="eMail" dir="ltr" value="">' : '<p class="small" dir="ltr" style="text-align:right">' + esc(mailTxt(e.email)) + '</p>') +
+    '<label for="eJob">תפקיד</label><input type="text" id="eJob" maxlength="120" value="' + esc(e.job) + '"><label for="eStart">תחילת עבודה</label><input type="date" id="eStart" value="' + (e.start ? iso(e.start) : '') + '">' +
+    '<div class="row"><div><label for="eRole">סוג עובד</label><select id="eRole">' + opts([['רגיל', 'רגיל'], ['שומר', 'שומר'], ['ניקיון', 'ניקיון']], e.role) + '</select></div><div><label for="eLang">שפה</label><select id="eLang">' + opts([['he', 'עברית'], ['en', 'English']], e.lang) + '</select></div></div>' +
+    '<label for="eSup">מי אחראי עליו</label><select id="eSup">' + opts(sups, e.sup) + '</select>' +
+    '<label for="eAlts">מיילים נוספים של אותו עובד (לטלפון נוסף, לא חובה)</label><input type="text" id="eAlts" dir="ltr" value="' + esc(e.alts.join(', ')) + '">' +
+    '<div class="row"><div><label for="eMax">שעות ביום</label><input type="text" inputmode="decimal" id="eMax" placeholder="כמו כולם" value="' + esc(e.max) + '"></div><div><label for="eMorning">שעת תזכורת</label><input type="time" id="eMorning" value="' + esc(e.morning) + '"></div></div>' +
+    '<div class="pick" style="border:0;padding:0"><label><input type="checkbox" id="eActive"' + (e.active ? ' checked' : '') + '> עובד פעיל</label><label><input type="checkbox" id="eLead"' + (e.lead ? ' checked' : '') + '> אחראי צוות: מדווח בשם העובדים שלו ומוסיף חדשים</label><label><input type="checkbox" id="e101"' + (e.f101 ? ' checked' : '') + '> טופס 101 לשנה הזאת התקבל</label>' + (isNew ? '<label><input type="checkbox" id="eWelcome" checked> לשלוח לו מייל עם הקישור</label>' : '') + '</div>' +
+    DLG_END + '<button class="btn small" data-act="saveEmp">שמירה</button>' + DLG_CLOSE);
+}
+function linkForm(j) {
+  form = { joinId: j.id };
+  dlg('<h3>חיבור לעובד קיים</h3><p>' + esc(j.name) + '<br><span class="small">' + esc(j.email) + '</span></p><p class="small">הדיווחים משני החשבונות יירשמו יחד, על אותו עובד.</p><label for="eLink">העובד</label><select id="eLink">' +
+    opts([['', 'יש לבחור']].concat(staff.filter(function (x) { return x.active; }).map(function (x) { return [x.email, x.name]; })), '') + '</select>' + DLG_END + '<button class="btn small" data-act="linkEmp">חיבור</button>' + DLG_CLOSE);
+}
+function shareForm() {
+  const u = location.origin + location.pathname;
+  dlg('<h3>קישור להצטרפות</h3><p>מי שיפתח את הקישור ייכנס עם חשבון גוגל וישלח בקשה. הוא יוכל לדווח רק אחרי שתאשר.</p><textarea id="sText" readonly rows="4" dir="ltr">' + esc(u) + '</textarea>' + DLG_END +
+    (navigator.share ? '<button class="btn small" data-act="shareLink">שליחה</button>' : '') + '<button class="btn small sec" data-act="copyLink">העתקת הקישור</button><button class="btn sec small" data-act="close">סגירה</button>');
+}
+async function needStaff() {
+  const r = await api('adminStaff');
+  if (r.ok) staff = r.staff;
+  else if (!r.handled) setMsg($('aMsg'), r.error, 'err');
+  return !!r.ok;
+}
+
 async function loadAdminMonth() {
   const el = $('aMonth'), m = adMonth;
   if (!el) return;
@@ -1086,6 +1283,17 @@ $('admin').addEventListener('click', async function (e) {
     adMonth = addMonth(adMonth, +d.m);
     return loadAdminMonth();
   }
+  if (d.staff) return openStaff();
+  if (d.share) return shareForm();
+  if (d.emp !== undefined) return empForm(staff.filter(function (x) { return x.email === d.emp; })[0]);
+  if (d.join) {
+    const j = joins.filter(function (x) { return x.id === +d.id; })[0];
+    if (d.join === 'no') { form = { joinId: j.id }; return dlg('<h3>לדחות את הבקשה?</h3><p>' + esc(j.name) + '</p>' + DLG_END + '<button class="btn small no" data-act="rejectEmp">דחייה</button>' + DLG_CLOSE); }
+    if (!await needStaff()) return;
+    if (d.join === 'link') return linkForm(j);
+    const old = staff.filter(function (x) { return x.email === j.email; })[0];
+    return empForm(old ? Object.assign({}, old, { active: true }) : null, j);
+  }
   if (d.person) return openPerson(d.person, adMonth);
   if (d.rep !== undefined) return reportForm(d.rep);
   if (d.add) return fixForm(null, d.add);
@@ -1119,6 +1327,8 @@ if ('serviceWorker' in navigator) {
 }
 
 $('mainBtn').addEventListener('click', onMain);
+$('joinSend').addEventListener('click', joinSend);
+$('joinCheck').addEventListener('click', joinCheck);
 $('otherBtn').addEventListener('click', openOther);
 $('approvalSend').addEventListener('click', approvalSend);
 $('approvalCancel').addEventListener('click', approvalCancel);
