@@ -1025,7 +1025,7 @@ $('dlg').addEventListener('click', async function (e) {
     }
     if (a === 'saveEmp') {
       data = { op: 'save', isNew: form.isNew, joinId: form.joinId, email: $('eMail') ? $('eMail').value.trim() : form.email, name: $('eName').value.trim(), role: $('eRole').value, lang: $('eLang').value, sup: $('eSup').value,
-        alts: $('eAlts').value, max: $('eMax').value.trim(), morning: $('eMorning').value, active: $('eActive').checked, lead: $('eLead').checked, f101: $('e101').checked, job: $('eJob').value.trim(), start: $('eStart').value, welcome: !!$('eWelcome') && $('eWelcome').checked };
+        alts: $('eAlts').value, max: $('eMax').value.trim(), morning: $('eMorning').value, evening: $('eEvening').value, remind: $('eRemind').checked, active: $('eActive').checked, lead: $('eLead').checked, f101: $('e101').checked, job: $('eJob').value.trim(), start: $('eStart').value, welcome: !!$('eWelcome') && $('eWelcome').checked };
       if (data.name.length < 2) return dlgErr('יש לכתוב שם מלא.');
     }
     const r = await sendForm('adminEmp', data);
@@ -1178,7 +1178,7 @@ function renderStaff(r) {
   staff = r.staff; person = null;
   const row = function (e) {
     const s = staff.filter(function (x) { return x.email === e.sup; })[0];
-    return '<button class="person" data-emp="' + esc(e.email) + '"><span class="n"><b>' + esc(e.name) + '</b>' + roleTag(e) + (e.lang === 'en' ? ' <span class="tag abs">English</span>' : '') + '<br><span class="small">' + (e.job ? esc(e.job) + '<br>' : '') + esc(mailTxt(e.email)) + (s ? '<br>אחראי: ' + esc(s.name) : '') + '</span></span><span class="small">עריכה</span></button>';
+    return '<button class="person" data-emp="' + esc(e.email) + '"><span class="n"><b>' + esc(e.name) + '</b>' + roleTag(e) + (e.lang === 'en' ? ' <span class="tag abs">English</span>' : '') + (e.remind === false ? ' <span class="tag abs">בלי תזכורות</span>' : '') + '<br><span class="small">' + (e.job ? esc(e.job) + '<br>' : '') + esc(mailTxt(e.email)) + (s ? '<br>אחראי: ' + esc(s.name) : '') + '</span></span><span class="small">עריכה</span></button>';
   };
   const on = staff.filter(function (e) { return e.active; }), off = staff.filter(function (e) { return !e.active; });
   const heads = on.filter(function (e) { return e.lead || on.some(function (x) { return x.sup === e.email; }); });
@@ -1199,7 +1199,7 @@ function renderStaff(r) {
 function opts(list, cur) { return list.map(function (o) { return '<option value="' + esc(o[0]) + '"' + (o[0] === cur ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join(''); }
 function empForm(e, join) {
   const isNew = !e || !!join;
-  e = e || { email: join ? join.email : '', name: join ? join.name : '', active: true, max: '', morning: '', role: 'רגיל', sup: join ? join.sup : '', job: join ? join.job : '', start: join ? join.start : '', lang: 'he', alts: [] };
+  e = e || { email: join ? join.email : '', name: join ? join.name : '', active: true, max: '', morning: '', evening: '', remind: true, role: 'רגיל', sup: join ? join.sup : '', job: join ? join.job : '', start: join ? join.start : '', lang: 'he', alts: [] };
   form = { isNew: isNew, email: e.email, joinId: join ? join.id : null };
   const sups = [['', 'ללא']].concat(staff.filter(function (x) { return x.email !== e.email && (x.active || x.email === e.sup); }).map(function (x) { return [x.email, x.name]; }));
   dlg('<h3>' + (isNew ? 'הוספת עובד' : 'עריכת עובד') + '</h3>' +
@@ -1209,7 +1209,10 @@ function empForm(e, join) {
     '<div class="row"><div><label for="eRole">סוג עובד</label><select id="eRole">' + opts([['רגיל', 'רגיל'], ['שומר', 'שומר'], ['ניקיון', 'ניקיון']], e.role) + '</select></div><div><label for="eLang">שפה</label><select id="eLang">' + opts([['he', 'עברית'], ['en', 'English']], e.lang) + '</select></div></div>' +
     '<label for="eSup">מי אחראי עליו</label><select id="eSup">' + opts(sups, e.sup) + '</select>' +
     '<label for="eAlts">מיילים נוספים של אותו עובד (לטלפון נוסף, לא חובה)</label><input type="text" id="eAlts" dir="ltr" value="' + esc(e.alts.join(', ')) + '">' +
-    '<div class="row"><div><label for="eMax">שעות ביום</label><input type="text" inputmode="decimal" id="eMax" placeholder="כמו כולם" value="' + esc(e.max) + '"></div><div><label for="eMorning">שעת תזכורת</label><input type="time" id="eMorning" value="' + esc(e.morning) + '"></div></div>' +
+    '<div class="row"><div><label for="eMax">שעות ביום</label><input type="text" inputmode="decimal" id="eMax" placeholder="כמו כולם" value="' + esc(e.max) + '"></div></div>' +
+    '<div class="pick" style="border:0;padding:0"><label><input type="checkbox" id="eRemind"' + (e.remind !== false ? ' checked' : '') + '> לשלוח לו תזכורות במייל</label></div>' +
+    '<div class="row"><div><label for="eMorning">תזכורת כניסה בשעה</label><input type="time" id="eMorning" value="' + esc(e.morning) + '"></div><div><label for="eEvening">תזכורת ערב בשעה</label><input type="time" id="eEvening" value="' + esc(e.evening || '') + '"></div></div>' +
+    '<p class="small">שעה ריקה = השעה הכללית. לשומר ולניקיון נשלחת תזכורת כניסה רק אם מולאה שעה.</p>' +
     '<div class="pick" style="border:0;padding:0"><label><input type="checkbox" id="eActive"' + (e.active ? ' checked' : '') + '> עובד פעיל</label><label><input type="checkbox" id="eLead"' + (e.lead ? ' checked' : '') + '> אחראי צוות: מדווח בשם העובדים שלו ומוסיף חדשים</label><label><input type="checkbox" id="e101"' + (e.f101 ? ' checked' : '') + '> טופס 101 לשנה הזאת התקבל</label>' + (isNew ? '<label><input type="checkbox" id="eWelcome" checked> לשלוח לו מייל עם הקישור</label>' : '') + '</div>' +
     DLG_END + '<button class="btn small" data-act="saveEmp">שמירה</button>' + DLG_CLOSE);
 }
